@@ -1,0 +1,14 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[dev]
+  framework = "vite"
+  targetPort = 5173
+
+# Client-side routes for the single-page app. Functions with a `path`
+# (/api/*, /mcp/*) are matched before this rule.
+[[redirects]]
+  from = "/w/*"
+  to = "/index.html"
+  status = 200
