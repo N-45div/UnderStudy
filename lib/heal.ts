@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { sql } from "./db.ts";
-import { PASS_GRADE, runAnswer, type Overlay } from "./answer.ts";
+import { PASS_GRADE, ROUTE_MODEL, runAnswer, type Overlay } from "./answer.ts";
 import { insertNote, notesByIds, renderNotes, retireNotes, type Note, type Workspace } from "./knowledge.ts";
-import { callJson, ModelOutputError } from "./llm/index.ts";
+import { BudgetExceededError, callJson, ModelOutputError } from "./llm/index.ts";
 
-export const DIAGNOSE_MODEL = "claude-opus-5-5";
+export const DIAGNOSE_MODEL = "claude-sonnet-5-5";
 
 export type HealTrigger = "self_report" | "low_grade" | "feedback" | "agent_report";
 export type HealStatus =
@@ -51,7 +51,7 @@ Diagnoses:
 - missing: no note covers the question. Fix: add_note. Write the note from a correction or another note if they contain the facts. If no source contains the facts, set needs_expert_input true, note_body null, and write expert_question. Never invent facts.
 - stale: a note is out of date and a newer note or a correction has the current facts. Fix: retire_notes if a newer correct note already exists, or update_note (a replacement note with the current facts) if not.
 - conflict: active notes disagree. Fix: merge_notes into one correct note that states the current rule, and when it changed, using the newest effective date.
-- model: the notes were right and sufficient, but the answer misread them. Fix: route_model with a keyword that identifies these questions, so they get more careful reasoning.
+- model: the notes were right and sufficient, but the answer misread them. Fix: route_model with a keyword that identifies these questions, so a stronger model answers them.
 - none: the answer was fine (a false alarm). Fix: none.
 
 Notes you write: plain text, self-contained, include dates and owners where known, 1-8 sentences.`;
@@ -188,7 +188,7 @@ function overlayFor(fix: Fix, body: string | null): Overlay {
     case "update_note":
       return { retire: new Set(fix.target_note_ids), add: [draft()] };
     case "route_model":
-      return { retire: new Set(), add: [], effort: "high" };
+      return { retire: new Set(), add: [], route: { model: ROUTE_MODEL, effort: "medium" } };
     default:
       return { retire: new Set(), add: [] };
   }
@@ -285,7 +285,9 @@ export async function runHeal(healId: number): Promise<void> {
     });
   } catch (error) {
     const message =
-      error instanceof ModelOutputError ? error.message : "Something went wrong while healing. Try again.";
+      error instanceof ModelOutputError || error instanceof BudgetExceededError
+        ? error.message
+        : "Something went wrong while healing. Try again.";
     console.error("heal failed", healId, error);
     await setHeal(heal.id, { status: "failed", error: message });
   }
@@ -316,8 +318,8 @@ export async function applyHeal(ws: Workspace, healId: number, approver: string)
   } else if (fix.type === "retire_notes") {
     await retireNotes(ws.id, fix.target_note_ids, null);
   } else if (fix.type === "route_model" && fix.route_keyword) {
-    await sql`INSERT INTO routes (workspace_id, keyword, effort, heal_id)
-              VALUES (${ws.id}, ${fix.route_keyword.slice(0, 80)}, 'high', ${heal.id})`;
+    await sql`INSERT INTO routes (workspace_id, keyword, model, effort, heal_id)
+              VALUES (${ws.id}, ${fix.route_keyword.slice(0, 80)}, ${ROUTE_MODEL}, 'medium', ${heal.id})`;
   }
   return true;
 }

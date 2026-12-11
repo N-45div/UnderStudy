@@ -4,6 +4,8 @@ import { renderNotes, retrieveNotes, type Note, type Workspace } from "./knowled
 import { callJson, type Effort, type Purpose } from "./llm/index.ts";
 
 export const GRADER_MODEL = "claude-haiku-5-5";
+/** Questions a heal diagnosed as "model too weak" are routed here. */
+export const ROUTE_MODEL = "claude-sonnet-5-5";
 export const PASS_GRADE = 0.7;
 
 const AnswerSchema = z.object({
@@ -59,7 +61,8 @@ export interface Overlay {
   retire: Set<number>;
   /** Draft notes (negative ids) to treat as active. */
   add: Note[];
-  effort?: Effort;
+  /** A model route under test. */
+  route?: { model: string; effort: Effort };
 }
 
 export interface AnswerRun {
@@ -71,11 +74,12 @@ export interface AnswerRun {
   latencyMs: number;
 }
 
-async function effortFor(ws: Workspace, question: string): Promise<Effort> {
+async function routeFor(ws: Workspace, question: string): Promise<{ model: string; effort: Effort }> {
   const routes = (await sql`
-    SELECT keyword, effort FROM routes WHERE workspace_id = ${ws.id}`) as { keyword: string; effort: Effort }[];
+    SELECT keyword, model, effort FROM routes WHERE workspace_id = ${ws.id}`) as { keyword: string; model: string; effort: Effort }[];
   const q = question.toLowerCase();
-  return routes.some((r) => q.includes(r.keyword.toLowerCase())) ? "high" : ws.answer_effort;
+  const hit = routes.find((r) => q.includes(r.keyword.toLowerCase()));
+  return hit ? { model: hit.model, effort: hit.effort } : { model: ws.answer_model, effort: ws.answer_effort };
 }
 
 export async function gradeAnswer(
@@ -120,8 +124,9 @@ export async function runAnswer(
   if (opts.overlay) {
     notes = [...opts.overlay.add, ...notes.filter((n) => !opts.overlay!.retire.has(n.id))];
   }
-  const model = opts.model ?? ws.answer_model;
-  const effort = opts.overlay?.effort ?? (await effortFor(ws, question));
+  const routed = opts.overlay?.route ?? (await routeFor(ws, question));
+  const model = opts.model ?? routed.model;
+  const effort = routed.effort;
   const [answerPurpose, gradePurpose] = opts.purposes ?? ["answer", "grade"];
   const ledger = { askId: opts.askId, healId: opts.healId, asker: opts.asker };
 
