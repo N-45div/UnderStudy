@@ -21,8 +21,11 @@ Deadline: **Mon Dec 14, 11:59pm PT**. No production deploys after that until win
 - [x] MCP server function at `/mcp/<key>`: ask_understudy, search_knowledge, add_knowledge, report_problem, whats_new, open_questions, answer_open_question
 - [x] Demo company seed data with deliberate conflicts, stale notes, and gaps
 - [x] Netlify project created (`understudy-app-885`) and tested locally: database, API, and MCP (handshake, tool list, search, what's new)
-- [ ] **Blocked:** the team is on Netlify's legacy Free plan, where AI Gateway and Netlify Database aren't available. Switch the team to a credit-based plan, then deploy and test answering and healing end to end
-- [ ] Connect from Claude Code and test end to end (after the plan switch)
+- [x] Team switched to the credit-based Free plan; old projects deleted. Answers use Claude Haiku 5.5, healing uses Claude Sonnet 5.5
+- [x] Site-wide AI spending cap ($0.25 a day, $1 a month by default) so the demo can't drain the team's 300 monthly credits
+- [x] Deployed to production and tested end to end over REST and MCP: the refund conflict was answered correctly ($0.0006), healing merged the two notes, the retest passed, and after approval the merged note was cited
+- [x] Cut false alarms: a "stale" self-report on a confidently grounded answer no longer opens a heal (diagnosis costs ~$0.01, about 20 answers)
+- [ ] Connect from Claude Code: `claude mcp add --transport http understudy https://understudy-app-885.netlify.app/mcp/<key>`
 
 ## Day 3 · Sun Dec 13 — the web app
 - [ ] Landing page and "try the demo" sandbox (each visitor gets a fresh copy)
