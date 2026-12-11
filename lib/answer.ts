@@ -7,6 +7,8 @@ export const GRADER_MODEL = "claude-haiku-5-5";
 /** Questions a heal diagnosed as "model too weak" are routed here. */
 export const ROUTE_MODEL = "claude-sonnet-5-5";
 export const PASS_GRADE = 0.7;
+/** Above this a grounded answer's self-reported "stale" issue is ignored. */
+export const CONFIDENT_GRADE = 0.85;
 
 const AnswerSchema = z.object({
   answer: z.string().describe("The answer, 1-6 sentences, plain text."),
@@ -35,7 +37,7 @@ Rules:
 - Answer only from the notes. Cite the ids of the notes you used.
 - Be direct: lead with the answer, 1-6 sentences, plain text, no markdown headings.
 - If notes disagree, trust the one with the latest effective date, say that the older one is out of date, and report a "conflict" issue naming both note ids.
-- If a note looks superseded by a newer one (same topic, older date, different facts) report a "stale" issue.
+- If a note looks superseded by a newer one (same topic, older date, different facts) report a "stale" issue. Notes on different topics are never stale or in conflict with each other, and when nothing is wrong, issues is an empty list.
 - If the notes don't cover the question, say plainly that the team's notes don't cover it, name who in the notes might know if anyone, and report a "missing" issue. Never guess.
 - heads_ups: be proactive. Add up to 3 short warnings the asker didn't ask for but will need: recent policy changes, gotchas, people who are out of office, deadlines. Each must come from a note. Use an empty list when nothing relevant applies.`;
 
@@ -96,7 +98,7 @@ export async function gradeAnswer(
       effort: "low",
       maxTokens: 4000,
       schema: GradeSchema,
-      prompt: `<question>\n${question}\n</question>\n\n<notes>\n${renderNotes(notes)}\n</notes>\n\n<answer>\n${answer}\n</answer>`,
+      prompt: `Today is ${new Date().toISOString().slice(0, 10)}.\n\n<question>\n${question}\n</question>\n\n<notes>\n${renderNotes(notes)}\n</notes>\n\n<answer>\n${answer}\n</answer>`,
     },
     { workspaceId: ws.id, ...ledger },
   );
@@ -151,8 +153,11 @@ export async function runAnswer(
 
 /** Should this answer open a healing case? Returns the trigger, or null. */
 export function healTrigger(run: AnswerRun): { trigger: "self_report" | "low_grade"; detail: string } | null {
-  if (run.output.issues.length) {
-    const issue = run.output.issues[0];
+  // The answering model over-reports "stale"; when the independent grader is
+  // confident the answer is grounded, that alone isn't worth a diagnosis.
+  const confident = run.grade.verdict === "grounded" && run.grade.score >= CONFIDENT_GRADE;
+  const issue = run.output.issues.find((i) => i.type !== "stale" || !confident);
+  if (issue) {
     return { trigger: "self_report", detail: `${issue.type}: ${issue.detail}` };
   }
   if (run.grade.verdict === "no_knowledge") {
