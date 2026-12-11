@@ -3,7 +3,8 @@
   publish = "dist"
 
 [dev]
-  framework = "vite"
+  framework = "#custom"
+  command = "vite --port 5173 --strictPort"
   targetPort = 5173
 
 # Client-side routes for the single-page app. Functions with a `path`
