@@ -15,12 +15,14 @@ Deadline: **Mon Dec 14, 11:59pm PT**. No production deploys after that until win
 - [x] Answer and grade pipeline: cited answers, heads-ups, self-reported knowledge issues
 
 ## Day 2 · Sat Dec 12 — self-healing + MCP
-- [ ] Healing pipeline: diagnose (missing / stale / conflict / model) → draft fix → test on an in-memory copy → approve or reject
-- [ ] Background function that runs healing (up to 15 minutes)
-- [ ] REST API function (workspaces, ask, feedback, notes, heals, bill)
-- [ ] MCP server function at `/mcp/<key>`: ask, search_knowledge, add_knowledge, report_problem, whats_new, open_questions, resolve_open_question
-- [ ] Demo company seed data with deliberate conflicts, stale notes, and gaps
-- [ ] First deploy; connect from Claude Code and test end to end
+- [x] Healing pipeline: diagnose (missing / stale / conflict / model) → draft fix → test on an in-memory copy → approve or reject
+- [x] Background function that runs healing (up to 15 minutes)
+- [x] REST API function (workspaces, ask, feedback, notes, heals, bill)
+- [x] MCP server function at `/mcp/<key>`: ask_understudy, search_knowledge, add_knowledge, report_problem, whats_new, open_questions, answer_open_question
+- [x] Demo company seed data with deliberate conflicts, stale notes, and gaps
+- [x] Netlify project created (`understudy-app-885`) and tested locally: database, API, and MCP (handshake, tool list, search, what's new)
+- [ ] **Blocked:** the team is on Netlify's legacy Free plan, where AI Gateway and Netlify Database aren't available. Switch the team to a credit-based plan, then deploy and test answering and healing end to end
+- [ ] Connect from Claude Code and test end to end (after the plan switch)
 
 ## Day 3 · Sun Dec 13 — the web app
 - [ ] Landing page and "try the demo" sandbox (each visitor gets a fresh copy)
