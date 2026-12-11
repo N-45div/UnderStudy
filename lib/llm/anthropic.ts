@@ -6,7 +6,9 @@ import { ModelOutputError, type JsonRequest, type JsonResult } from "./types.ts"
 
 // Netlify AI Gateway injects ANTHROPIC_API_KEY and ANTHROPIC_BASE_URL into
 // every function, so the zero-argument client routes through the Gateway.
-const client = new Anthropic();
+// Created on first use, so a missing provider key only fails calls to that provider.
+let instance: Anthropic | null = null;
+const client = () => (instance ??= new Anthropic());
 
 // Models that accept the server-side refusal fallback (Claude Haiku 5.5 has none).
 const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-sonnet-5-5"]);
@@ -24,7 +26,7 @@ export async function claudeJson<T extends z.ZodType>(req: JsonRequest<T>): Prom
   let message;
   if (FALLBACK_MODELS.has(req.model) && fallbacksAccepted) {
     try {
-      message = await client.beta.messages.parse({
+      message = await client().beta.messages.parse({
         ...common,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
@@ -37,7 +39,7 @@ export async function claudeJson<T extends z.ZodType>(req: JsonRequest<T>): Prom
       fallbacksAccepted = false;
     }
   }
-  message ??= await client.messages.parse({
+  message ??= await client().messages.parse({
     ...common,
     output_config: { effort: req.effort ?? "medium", format: zodOutputFormat(req.schema) },
   });

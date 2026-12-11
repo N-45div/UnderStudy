@@ -6,11 +6,13 @@ import type { z } from "zod";
 import { ModelOutputError, type JsonRequest, type JsonResult } from "./types.ts";
 import { parseJsonText } from "./json.ts";
 
-const client = new OpenAI();
+// Created on first use, so a missing provider key only fails calls to that provider.
+let instance: OpenAI | null = null;
+const client = () => (instance ??= new OpenAI());
 
 export async function openaiJson<T extends z.ZodType>(req: JsonRequest<T>): Promise<JsonResult<z.infer<T>>> {
   const started = Date.now();
-  const completion = await client.chat.completions.create({
+  const completion = await client().chat.completions.create({
     model: req.model,
     max_completion_tokens: req.maxTokens ?? 4000,
     response_format: { type: "json_object" },

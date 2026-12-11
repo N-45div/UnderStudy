@@ -6,11 +6,13 @@ import type { z } from "zod";
 import { ModelOutputError, type JsonRequest, type JsonResult } from "./types.ts";
 import { parseJsonText } from "./json.ts";
 
-const client = new GoogleGenAI({});
+// Created on first use, so a missing provider key only fails calls to that provider.
+let instance: GoogleGenAI | null = null;
+const client = () => (instance ??= new GoogleGenAI({}));
 
 export async function geminiJson<T extends z.ZodType>(req: JsonRequest<T>): Promise<JsonResult<z.infer<T>>> {
   const started = Date.now();
-  const response = await client.models.generateContent({
+  const response = await client().models.generateContent({
     model: req.model,
     contents: req.prompt,
     config: {
