@@ -34,3 +34,11 @@ export class ModelOutputError extends Error {
     this.name = "ModelOutputError";
   }
 }
+
+/** The site's own AI spending cap was reached (protects the team's credits). */
+export class BudgetExceededError extends Error {
+  constructor(readonly window: "day" | "month") {
+    super(`UnderStudy's AI budget for this ${window} is used up.`);
+    this.name = "BudgetExceededError";
+  }
+}

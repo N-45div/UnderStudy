@@ -3,7 +3,7 @@ import { sql } from "./db.ts";
 import { healTrigger, runAnswer } from "./answer.ts";
 import { openHeal, type HealTrigger } from "./heal.ts";
 import { notesByIds, type Workspace } from "./knowledge.ts";
-import { ModelOutputError } from "./llm/index.ts";
+import { BudgetExceededError, ModelOutputError } from "./llm/index.ts";
 import { DEMO_NAME, seedDemo } from "./seed.ts";
 
 export class UserError extends Error {
@@ -151,9 +151,11 @@ export async function askQuestion(
   } catch (error) {
     console.error("ask failed", askId, error);
     const message =
-      error instanceof ModelOutputError
-        ? "The model couldn't produce an answer for this one."
-        : "Something went wrong answering this. Please try again.";
+      error instanceof BudgetExceededError
+        ? `The demo's AI budget for this ${error.window} is used up, so UnderStudy is resting. Please come back ${error.window === "day" ? "tomorrow" : "next month"}.`
+        : error instanceof ModelOutputError
+          ? "The model couldn't produce an answer for this one."
+          : "Something went wrong answering this. Please try again.";
     await sql`UPDATE asks SET answer = NULL, verdict = 'error', grade_reason = ${message} WHERE id = ${askId}`;
   }
   return (await askViews(ws, { id: askId }))[0];
