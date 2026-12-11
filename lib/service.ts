@@ -255,8 +255,9 @@ export async function whatsNew(ws: Workspace, days: number) {
     SELECT id, title, author, status, origin, replaced_by, to_char(effective_date, 'YYYY-MM-DD') AS effective_date,
            left(body, 400) AS summary, updated_at
     FROM notes WHERE workspace_id = ${ws.id} AND status IN ('active', 'stale')
-      AND (updated_at > now() - make_interval(days => ${span}::int) OR effective_date > current_date - ${span}::int)
-    ORDER BY greatest(updated_at, effective_date::timestamptz) DESC LIMIT 25`;
+      AND ((origin <> 'seed' AND updated_at > now() - make_interval(days => ${span}::int))
+           OR effective_date > current_date - ${span}::int)
+    ORDER BY coalesce(effective_date, updated_at::date) DESC, updated_at DESC LIMIT 25`;
   const fixes = await sql`
     SELECT h.id, h.diagnosis, h.explanation, h.resolved_at, a.question
     FROM heals h LEFT JOIN asks a ON a.id = h.ask_id
