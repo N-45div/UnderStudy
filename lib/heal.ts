@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { db, sql } from "./db.ts";
-import { HISTORY_ASKER, MONTHLY_QUESTION } from "./seed.ts";
+import { DEMO_QUESTIONS, HISTORY_ASKER, MONTHLY_QUESTION } from "./seed.ts";
+import refundDates from "./refund-dates.json" with { type: "json" };
 import { CONFIDENT_GRADE, PASS_GRADE, ROUTE_MODEL, runAnswer, type AnswerRun, type Overlay } from "./answer.ts";
 import { notesByIds, renderNotes, type Note, type Workspace } from "./knowledge.ts";
 import { BudgetExceededError, callJson, ModelOutputError, rateLimited } from "./llm/index.ts";
@@ -59,6 +60,7 @@ Notes you write: plain text, self-contained, include dates and owners where know
 
 export interface HealTest {
   passed: boolean;
+  dated?: HandoffResult[];
   checks?: { label: string; passed: boolean }[]; // Absent on pre-check tests.
   before: { answer: string | null; grade: number | null; verdict: string | null };
   after: { answer: string; grade: number; verdict: string; reason: string; cited_note_ids: number[] };
@@ -219,6 +221,30 @@ export function answerChecks(after: AnswerRun, before: number | null, diagnosis:
   return checks;
 }
 
+const HANDOFF_QUESTION = "Who approves an annual refund exception today? Give only the current approver, then the two standard refund windows in days. Use this exact format with no alternatives or explanation: Approver: <name>. Annual: <number> days. Monthly: <number> days.";
+
+interface HandoffResult {
+  date: string; expected: string; approver: string | null;
+  annual: number | null; monthly: number | null;
+  answer: string; grade: number; verdict: string; reason: string; passed: boolean;
+}
+
+/** Read the actual answer independently of the grade. An ambiguous owner fails. */
+export function checkHandoff({ date, expected }: typeof refundDates[number], run: AnswerRun): HandoffResult {
+  const { answer } = run.output;
+  const text = answer.replace(/\*/g, "").trim();
+  const owner = text.split(/\bannual\b/i, 1)[0].replace(/^approver\s*:\s*/i, "").replace(/[\s.,;|]+$/, "");
+  const approver = /^Priya(?: Raman)?$/i.test(owner) ? "Priya" : /^Marco(?: Silva)?$/i.test(owner) ? "Marco" : null;
+  const annual = Number(text.match(/\bannual\s*:?\s*(\d+)\s*days?\b/i)?.[1]) || null;
+  const monthly = Number(text.match(/\bmonthly\s*:?\s*(\d+)\s*days?\b/i)?.[1]) || null;
+  const ambiguous = /\bPriya\b/i.test(text) && /\bMarco\b/i.test(text);
+  return {
+    date, expected, approver, annual, monthly, answer,
+    grade: run.grade.score, verdict: run.grade.verdict, reason: run.grade.reason,
+    passed: grounded(run) && !ambiguous && approver === expected && annual === 14 && monthly === 30,
+  };
+}
+
 async function testFix(ws: Workspace, heal: HealRow, ask: AskRow, overlay: Overlay, fix: Fix): Promise<HealTest> {
   const targets = fix.target_note_ids;
   const retest = { asker: "understudy-retest", healId: heal.id, overlay, purposes: ["retest", "retest_grade"] as ["retest", "retest_grade"] };
@@ -256,8 +282,16 @@ async function testFix(ws: Workspace, heal: HealRow, ask: AskRow, overlay: Overl
     }),
   );
 
+  // Only the seeded refund preview pays for four extra answer/grade pairs.
+  const dated = ws.is_demo && ask.question === DEMO_QUESTIONS[0].question && fix.type === "merge_notes"
+    ? await Promise.all(refundDates.map(async scenario => {
+        const run = await runAnswer(ws, HANDOFF_QUESTION, { ...retest, asOf: scenario.date });
+        return checkHandoff(scenario, run);
+      }))
+    : undefined;
   return {
-    passed: checks.every(c => c.passed) && regressions.every(r => r.passed),
+    passed: checks.every(c => c.passed) && regressions.every(r => r.passed) && (dated?.every(d => d.passed) ?? true),
+    dated,
     checks,
     before: { answer: ask.answer, grade: ask.grade, verdict: ask.verdict },
     after: {
