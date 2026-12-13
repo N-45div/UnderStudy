@@ -1,0 +1,97 @@
+{
+  "placeholder": true,
+  "approvedAt": "2026-12-14T12:00:00Z",
+  "question": "A customer on an annual plan paid 20 days ago and wants a refund. Can we give it?",
+  "before": {
+    "answer": "Only with an exception. The older policy allows 30 days for all plans, but the December 1 update allows only 14 days for annual plans. Ask Priya for approval today.",
+    "grade": 0.9,
+    "verdict": "grounded",
+    "grade_reason": "The answer follows the newer annual rule and identifies the conflict.",
+    "citations": [
+      "Refund policy",
+      "Annual plan refunds: new rule from Dec 1"
+    ]
+  },
+  "after": {
+    "answer": "No standard refund. The annual window is 14 days from payment, even for earlier purchases. At day 20, ask Priya for an exception. Marco covers from December 18 through January 5.",
+    "grade": 0.96,
+    "verdict": "grounded",
+    "grade_reason": "The merged policy supports the window and exception process.",
+    "citations": [
+      "Refunds for annual and monthly plans"
+    ]
+  },
+  "explanation": "The March policy gives every plan 30 days. The December update shortens the annual window but leaves both instructions active.",
+  "targets": [
+    {
+      "title": "Refund policy",
+      "body": "Customers can get a full refund within 30 days of any payment, on any plan. Approve it in the admin panel under Billing > Refund. Money goes back to the original card in 5-10 business days."
+    },
+    {
+      "title": "Annual plan refunds: new rule from Dec 1",
+      "body": "For all refund requests made on or after December 1, 2026, even for earlier purchases, annual plans are refundable only within 14 days of payment. Monthly plans keep the 30-day window. Any annual refund after 14 days is an exception and needs approval from Priya (Marco covers December 18, 2026 through January 5, 2027 inclusive)."
+    }
+  ],
+  "merged": {
+    "title": "Refunds for annual and monthly plans",
+    "body": "For requests from December 1, 2026, including earlier purchases, annual plans have 14 days from payment. Monthly plans retain 30 days. Later annual refunds need Priya’s approval. Marco covers December 18 through January 5 inclusive. Use Billing > Refund. Funds return to the original card in 5–10 business days."
+  },
+  "test": {
+    "passed": true,
+    "checks": [
+      {
+        "label": "Grounded",
+        "passed": true
+      },
+      {
+        "label": "Dates match test day",
+        "passed": true
+      },
+      {
+        "label": "Grade drop ≤ 5 pts",
+        "passed": true
+      },
+      {
+        "label": "Conflict resolved",
+        "passed": true
+      },
+      {
+        "label": "Draft cited",
+        "passed": true
+      }
+    ],
+    "before": {
+      "answer": "Only with an exception. The older policy allows 30 days for all plans, but the December 1 update allows only 14 days for annual plans. Ask Priya for approval today.",
+      "grade": 0.9,
+      "verdict": "grounded"
+    },
+    "after": {
+      "answer": "At day 20 the customer is outside the annual 14-day window. You need an exception from Priya today.",
+      "grade": 0.95,
+      "verdict": "grounded",
+      "reason": "The draft supports the policy and Priya is still available on December 14.",
+      "cited_note_ids": [
+        -1
+      ]
+    },
+    "regressions": [
+      {
+        "question": "Can a monthly customer who paid 20 days ago get a refund? State the window in days.",
+        "before": 0.9,
+        "after": 0.97,
+        "verdict": "grounded",
+        "demoHistory": true,
+        "passed": true,
+        "answer": "Yes, monthly customers have 30 days from payment.",
+        "reason": "The draft retains the 30-day monthly refund window."
+      }
+    ]
+  },
+  "stages": [
+    { "purpose": "answer", "model": "claude-haiku-5-5", "calls": 1, "spend": 0.000485 },
+    { "purpose": "grade", "model": "claude-haiku-5-5", "calls": 1, "spend": 0.000229 },
+    { "purpose": "diagnose", "model": "claude-sonnet-5-5", "calls": 1, "spend": 0.011222 },
+    { "purpose": "retest", "model": "claude-haiku-5-5", "calls": 2, "spend": 0.000804 },
+    { "purpose": "retest_grade", "model": "claude-haiku-5-5", "calls": 2, "spend": 0.000452 }
+  ]
+}
