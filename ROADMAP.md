@@ -28,11 +28,13 @@ Deadline: **Mon Dec 14, 11:59pm PT**. No production deploys after that until win
 - [ ] Connect from Claude Code: `claude mcp add --transport http understudy https://understudy-app-885.netlify.app/mcp/<key>`
 
 ## Day 3 · Sun Dec 13 — the web app
-- [ ] Landing page and "try the demo" sandbox (each visitor gets a fresh copy)
-- [ ] Ask tab: answers, citations, heads-ups, live grade
-- [ ] Healing tab: timeline, before/after test results, approve / reject / expert input
-- [ ] Knowledge, Bill, and Connect tabs
-- [ ] "Watch it heal" guided demo
+Built with Codex CLI (GPT-6.3 Astra), reviewed and deployed by hand.
+- [x] Landing page and "try the demo" sandbox (each visitor gets a fresh copy, remembered in the browser)
+- [x] Ask view: answers, citations, heads-ups, independent grade, conflict/stale flags, cost, feedback
+- [x] Healing view: diagnosis, proposed note changes, before/after test with regression checks, approve / reject / retry / expert input
+- [x] Knowledge (pending agent notes, what replaced what, what's new), Bill, and Connect (Claude Code, Codex, Cursor) views
+- [x] "Watch it heal" guided walkthrough, plus the SAML expert-input path
+- [x] Checked in Chrome at desktop and phone widths; deployed, and the refund conflict healed live on production
 
 ## Day 4 · Mon Dec 14 — polish + submit
 - [ ] Audition: compare models on quality versus cost (stretch)
