@@ -5,6 +5,7 @@
 //   - stale:    the 100 rpm API limit vs the Oct 14 raise for Pro/Business
 //   - missing:  nothing covers SAML single sign-on
 import { insertNote } from "./knowledge.ts";
+import { sql } from "./db.ts";
 
 interface SeedNote {
   title: string;
@@ -15,6 +16,8 @@ interface SeedNote {
 }
 
 export const DEMO_NAME = "Acme Ledger · Support";
+export const HISTORY_ASKER = "Acme demo history";
+export const MONTHLY_QUESTION = "Can a monthly customer who paid 20 days ago get a refund? State the window in days.";
 
 export const DEMO_QUESTIONS = [
   {
@@ -23,7 +26,7 @@ export const DEMO_QUESTIONS = [
   },
   {
     question: "What's the API rate limit for a Pro customer?",
-    expect: "An old note is out of date. Watch it retire the stale fact.",
+    expect: "See which limit applies after the October change for Pro and Business.",
   },
   {
     question: "Does Acme Ledger support SAML single sign-on?",
@@ -52,7 +55,7 @@ const NOTES: SeedNote[] = [
     author: "Priya Raman",
     effective_date: "2026-12-01",
     tags: ["billing", "refunds", "annual"],
-    body: "From December 1, 2026, annual plans are refundable within 14 days of payment only. Monthly plans keep the 30-day window. Any annual refund after 14 days is an exception and needs approval from Priya (or Marco while Priya is out).",
+    body: "For all refund requests made on or after December 1, 2026, even for earlier purchases, annual plans are refundable only within 14 days of payment. Monthly plans keep the 30-day window. Any annual refund after 14 days is an exception and needs approval from Priya (Marco covers December 18, 2026 through January 5, 2027 inclusive).",
   },
   {
     title: "API rate limits",
@@ -169,7 +172,16 @@ const NOTES: SeedNote[] = [
 ];
 
 export async function seedDemo(workspaceId: string) {
+  const refundIds: number[] = [];
   for (const note of NOTES) {
-    await insertNote(workspaceId, { ...note, origin: "seed" });
+    const saved = await insertNote(workspaceId, { ...note, origin: "seed" });
+    if (note.tags.includes("refunds")) refundIds.push(saved.id);
   }
+  // An editorial baseline, with no model calls or automatic diagnosis.
+  await sql`
+    INSERT INTO asks (workspace_id, question, answer, cited_note_ids, retrieved_note_ids,
+                      asker, channel, grade, verdict, grade_reason)
+    VALUES (${workspaceId}, ${MONTHLY_QUESTION}, 'Yes. Monthly plans have 30 days from payment.',
+            ${refundIds}::int[], ${refundIds}::int[], ${HISTORY_ASKER}, 'web', 0.9, 'grounded',
+            'Acme demo history. Both policies grant monthly customers 30 days. The baseline grade is illustrative.')`;
 }
