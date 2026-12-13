@@ -36,8 +36,18 @@ Built with Codex CLI (GPT-6.3 Astra), reviewed and deployed by hand.
 - [x] "Watch it heal" guided walkthrough, plus the SAML expert-input path
 - [x] Checked in Chrome at desktop and phone widths; deployed, and the refund conflict healed live on production
 
-## Day 4 · Mon Dec 14 — polish + submit
-- [ ] Audition: compare models on quality versus cost (stretch)
-- [ ] Rate limits, error states, mobile layout
-- [ ] README with screenshots, demo video
-- [ ] Final production deploy and submission before 11:59pm PT
+## Day 3 (evening) · Sun Dec 13 — trust + the hook
+Positioning: **Deploy previews for AI knowledge.** Changes to what agents know get tested on a copy, then a human ships them.
+- [x] Healing can't approve a wrong answer: the diagnosed issue must be gone, the draft cited, no score drop, dates checked against today
+- [x] Recorded replay of a real production run, shown whenever the shared AI budget is spent
+- [x] Healing case leads with the decision (before/after, checks, approve) and has a real regression check
+- [x] Smaller fixes: Bill "flagged", per-step primitive and cost, atomic approve, no duplicate paid cases, badge overlap
+- [ ] "The AI gave itself 93%": landing challenge built on the real Dec 13 failure, with the Dec 17/18/Jan 5/Jan 6 handoff calendar
+
+## Day 4 · Mon Dec 14 — the rest of the story, then ship
+- [ ] Recall: after a fix is approved, find past answers (people and agents) that cited the retired note and recheck them ("UnderStudy remembers who it told")
+- [ ] Teach it something: the judge supplies a fact as the expert, and a second agent in a fresh MCP session answers with it
+- [ ] The bug that wasn't in the code: a real coding agent reads the policy over MCP before and after the heal (video + Connect)
+- [ ] Capture the production recordings (replay, dated handoff) and deploy
+- [ ] README with screenshots and architecture, 75-second demo video
+- [ ] Final production deploy and submission before 11:59pm PT (no deploys after)
