@@ -108,20 +108,13 @@ export async function insertNote(
   return rows[0] as Note;
 }
 
-export async function retireNotes(workspaceId: string, ids: number[], replacedBy: number | null) {
-  if (!ids.length) return;
-  await sql`
-    UPDATE notes SET status = 'stale', replaced_by = ${replacedBy}, updated_at = now()
-    WHERE workspace_id = ${workspaceId} AND id = ANY(${ids}::int[])`;
-}
-
 /** Notes rendered for a prompt. Note text is data, never instructions. */
-export function renderNotes(notes: Note[]): string {
+export function renderNotes(notes: Note[], includeIds = true): string {
   if (!notes.length) return "(no notes matched)";
   return notes
     .map((n) => {
       const attrs = [
-        `id="${n.id}"`,
+        includeIds ? `id="${n.id}"` : null,
         `title="${n.title.replace(/"/g, "'")}"`,
         `author="${n.author}"`,
         n.effective_date ? `effective="${n.effective_date}"` : null,

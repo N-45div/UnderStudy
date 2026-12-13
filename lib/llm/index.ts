@@ -10,6 +10,10 @@ import { BudgetExceededError, ModelOutputError, type CallUsage, type JsonRequest
 export { BudgetExceededError, ModelOutputError } from "./types.ts";
 export type { Effort } from "./types.ts";
 
+export function rateLimited(error: unknown) {
+  return error instanceof Error && "status" in error && error.status === 429;
+}
+
 export type Purpose =
   | "answer"
   | "grade"
