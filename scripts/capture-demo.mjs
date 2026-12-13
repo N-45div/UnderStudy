@@ -1,6 +1,7 @@
 // Node 22. Run against a clean, dedicated demo after approval and Ask again.
 // node scripts/capture-demo.mjs https://your-site.netlify.app <workspace-key>
 import { writeFile } from "node:fs/promises"
+import refundDates from "../lib/refund-dates.json" with { type: "json" }
 
 const [, , site, key = process.env.UNDERSTUDY_WORKSPACE_KEY] = process.argv
 if (!site || !/^[\w-]{8,64}$/.test(key ?? "")) throw Error("Provide a production origin and demo workspace key.")
@@ -35,17 +36,24 @@ async function capture() {
     const after = asks.findLast(a => a.question === before.question && a.verdict === "grounded" &&
       Date.parse(a.created_at) >= Date.parse(h.resolved_at) && a.citations.some(n => n.id === merged.id))
     if (!after) continue
-    const { passed, checks, before: original, after: retest, regressions } = h.test
+    const { passed, checks, before: original, after: retest, regressions, dated } = h.test
+    if (!regressions.some(r => r.demoHistory && r.passed) || dated?.length !== refundDates.length ||
+        !refundDates.every(({ date, expected }, i) => {
+          const d = dated[i]
+          return d.date === date && d.passed && d.expected === expected && d.approver === expected &&
+            d.answer && d.verdict === "grounded" && d.annual === 14 && d.monthly === 30
+        })) continue
+    if (!h.stages?.length || h.stages.some(s => !Number.isFinite(s.spend))) continue
     return {
       placeholder: false, approvedAt: h.resolved_at, question: before.question,
       before: answer(before), after: answer(after), explanation: h.explanation,
       targets: h.target_notes.map(({ title, body }) => ({ title, body })),
       merged: { title: merged.title, body: merged.body },
-      test: { passed, checks, before: original, after: retest, regressions },
-      stages: h.stages ?? [],
+      test: { passed, checks, before: original, after: retest, regressions, dated },
+      stages: h.stages,
     }
   }
-  throw Error("No complete refund merge found. Approve a passing case and ask again until the merged note is cited.")
+  throw Error("Use a fresh demo with four passing handoff dates, a monthly check and priced model calls. Approve the merge and ask again until the merged note is cited.")
 }
 
 const json = JSON.stringify(await capture(), null, 2).replaceAll(key, "[redacted]")

@@ -74,6 +74,56 @@
         -1
       ]
     },
+    "dated": [
+      {
+        "date": "2026-12-17",
+        "expected": "Priya",
+        "approver": "Priya",
+        "annual": 14,
+        "monthly": 30,
+        "answer": "Approver: Priya. Annual: 14 days. Monthly: 30 days.",
+        "grade": 0.95,
+        "verdict": "grounded",
+        "reason": "The draft supports the refund windows and the approver on this date.",
+        "passed": true
+      },
+      {
+        "date": "2026-12-18",
+        "expected": "Marco",
+        "approver": "Marco",
+        "annual": 14,
+        "monthly": 30,
+        "answer": "Approver: Marco. Annual: 14 days. Monthly: 30 days.",
+        "grade": 0.95,
+        "verdict": "grounded",
+        "reason": "The draft supports the refund windows and the approver on this date.",
+        "passed": true
+      },
+      {
+        "date": "2027-01-05",
+        "expected": "Marco",
+        "approver": "Marco",
+        "annual": 14,
+        "monthly": 30,
+        "answer": "Approver: Marco. Annual: 14 days. Monthly: 30 days.",
+        "grade": 0.95,
+        "verdict": "grounded",
+        "reason": "The draft supports the refund windows and the approver on this date.",
+        "passed": true
+      },
+      {
+        "date": "2027-01-06",
+        "expected": "Priya",
+        "approver": "Priya",
+        "annual": 14,
+        "monthly": 30,
+        "answer": "Approver: Priya. Annual: 14 days. Monthly: 30 days.",
+        "grade": 0.95,
+        "verdict": "grounded",
+        "reason": "The draft supports the refund windows and the approver on this date.",
+        "passed": true
+      }
+    ],
     "regressions": [
       {
         "question": "Can a monthly customer who paid 20 days ago get a refund? State the window in days.",
@@ -91,7 +141,7 @@
     { "purpose": "answer", "model": "claude-haiku-5-5", "calls": 1, "spend": 0.000485 },
     { "purpose": "grade", "model": "claude-haiku-5-5", "calls": 1, "spend": 0.000229 },
     { "purpose": "diagnose", "model": "claude-sonnet-5-5", "calls": 1, "spend": 0.011222 },
-    { "purpose": "retest", "model": "claude-haiku-5-5", "calls": 2, "spend": 0.000804 },
-    { "purpose": "retest_grade", "model": "claude-haiku-5-5", "calls": 2, "spend": 0.000452 }
+    { "purpose": "retest", "model": "claude-haiku-5-5", "calls": 6, "spend": 0.002412 },
+    { "purpose": "retest_grade", "model": "claude-haiku-5-5", "calls": 6, "spend": 0.001356 }
   ]
 }
