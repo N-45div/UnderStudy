@@ -1,0 +1,188 @@
+.kicker {
+  color: var(--rust); font-size: 14px; font-weight: 650; letter-spacing: .055em;
+  text-transform: uppercase; margin-bottom: 18px;
+}
+.landing .hero h1 { font-size: clamp(40px, 4.76vw, 66px); line-height: 1.09 }
+.hero em { position: relative }
+.hero em svg { position: absolute; left: -5%; bottom: -10%; width: 112%; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round }
+.hero .replayOption { margin-top: 19px }
+.hero .replayOption a { color: var(--muted); font-size: 14px }
+.landing .live { font-weight: 600; border: none; padding: 5px 0 }
+.landing nav .workspaceLink { display: inline-flex; background: transparent }
+
+.challenge { --line: #2b2821; padding-bottom: 50px; outline: none }
+.challengeBar { padding: 15px 0; border-block: 1px solid var(--rule); font-size: 14px; color: var(--muted) }
+.challengeGrid {
+  display: grid; grid-template-columns: minmax(0, .94fr) minmax(0, 1.06fr);
+  grid-template-rows: auto auto; gap: 28px 7%; align-content: center;
+  min-height: min(585px, calc(100dvh - 230px)); padding: 46px 2% 24px 0;
+}
+.story { align-self: end }
+.challenge h1 { font-size: clamp(46px, 5.3vw, 76px); line-height: 1.01; letter-spacing: -.058em }
+.challenge h1 em { color: var(--accent) }
+.story > p { margin-top: 21px; max-width: 455px; font-size: clamp(16px, 1.34vw, 19px); color: #505149 }
+.challengeActions { align-self: start; grid-column: 1 }
+.challengeActions > small { display: block; margin-top: 10px }
+.challengeActions button:not(.link) { padding: 14px 20px; font-size: 16px }
+.challengeActions .row { gap: 12px }
+.challengeGrid > :nth-child(2) { grid-column: 2; grid-row: 1 / 3; align-self: center }
+.challenge summary { color: var(--rust); font-weight: 600; font-size: 14px }
+.challenge details p { margin-top: 12px; font-size: 15px; line-height: 1.55 }
+.sheet {
+  border: 2px solid var(--line); border-radius: 9px; background: #fffef7; padding: clamp(20px, 2.2vw, 34px);
+  box-shadow: 3px 4px 0 #fff9e8, 4px 5px 0 1px var(--line), 9px 13px 0 #37281512;
+}
+.papers { padding-right: 18px; position: relative }
+.papers .sheet { transform: rotate(-1.3deg) }
+.papers .between, .handoffSlip strong { font-size: 14px }
+.papers .between { border-bottom: 1px dashed #b6b1a5; padding-bottom: 14px }
+.gradeSlip { background: #e1f0df; color: #235638; padding: 3px 9px; font-size: 14px; font-weight: 600; border-radius: 5px }
+.papers blockquote { margin: 21px 0; font: 400 clamp(23px, 2.18vw, 32px)/1.28 var(--serif); letter-spacing: -.023em }
+.handoffSlip {
+  position: relative; width: 93%; margin: 15px 0 0 9%; padding: 18px 26px;
+  background: #fff0c8; border: 1.8px solid var(--line); border-radius: 6px; transform: rotate(1.6deg);
+  box-shadow: 2px 3px 0 var(--line), 6px 9px 0 #37281512;
+}
+.handoffSlip p { font: 400 clamp(20px, 1.7vw, 25px)/1.3 var(--serif); margin: 6px 0; letter-spacing: -.02em }
+.clip { position: absolute; right: 28px; top: -16px; transform: rotate(7deg) }
+.swoop { position: absolute; width: 60px; right: -46px; bottom: 49%; stroke-dasharray: 300; animation: drawArrow .65s ease-out both }
+.papers mark { background: transparent; color: inherit }
+.marked mark {
+  background: linear-gradient(177deg,transparent 32%,#ff6b31 34% 69%,transparent 72%) 0 100%/100% 6px no-repeat;
+  padding-bottom: 2px; animation: underline .42s ease-out both;
+}
+.marked .handoffSlip mark { animation-delay: .38s }
+.revealCheck { display: flex; align-items: center; gap: 19px; max-width: 475px; margin-top: 24px; font-size: 15px }
+.revealCheck .paperCalendar { width: 84px; font-size: 11px; flex: none }
+.revealCheck strong { display: block; color: #22603c }
+
+.paperCalendar {
+  width: 41%; aspect-ratio: 1.05; position: relative; font-size: clamp(15px, 1.55vw, 22px); transform: rotate(-4deg);
+  border: 2px solid var(--line); background: #fffdf4; border-radius: .48em;
+  box-shadow: 0 3px #fffdf4, 0 5px var(--line), 0 7px #fffdf4, 0 9px var(--line), 4px 12px #352f2326;
+}
+.calendarPage { position: absolute; inset: 0; display: grid; grid-template-rows: 29% 1fr 20%; text-align: center; transform-origin: top; animation: flip .4s both }
+.calendarPage b { display: grid; place-items: center; color: #251c11; background: #ff733d; border-bottom: 2px solid; border-radius: .36em .36em 0 0; font-size: .94em }
+.calendarPage span { align-self: center; font: 400 3.65em/.86 var(--serif); letter-spacing: -.07em; padding-right: .06em }
+.calendarPage small { font-size: .76em; color: var(--ink); letter-spacing: .12em }
+.paperCalendar i { position: absolute; width: 7%; height: 19%; top: -12%; left: 15%; border-radius: 20px; border: 2px solid; background: #fffdf4 }
+.paperCalendar i:last-child { left: 78% }
+.dateScene { display: flex; justify-content: space-between; align-items: center; padding: 20px 4px 34px }
+.handoffPeople { width: 55% }
+.portraits { display: block; width: 100% }
+.handoffPeople .between { padding: 0 10%; color: var(--muted); font-size: 15px }
+.onDuty { font-weight: 700; color: var(--rust) }
+.Marco .priyaFace, .Priya .marcoFace { opacity: .48 }
+.handoffMark { transition: transform .38s cubic-bezier(.2,.9,.35,1.3) }
+.Marco .handoffMark { transform: translateX(115px) }
+.datePicker { display: grid; grid-template-columns: repeat(4,1fr); gap: 6px }
+.datePicker button { padding: 11px 0; border-color: #bfbbaa; background: transparent; font-variant-numeric: tabular-nums }
+.datePicker button[aria-pressed=true] { color: var(--ink); background: #ffb78c; border: 1.5px solid var(--line); box-shadow: 1px 2px var(--line) }
+.dateResult { margin: 22px 0 15px; padding: 14px 0; border-block: 1px dashed #afa992 }
+.dateResult strong { color: #22603c; font-size: 18px }
+.windows { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; font-size: 15px }
+.windows b { margin-left: 5px }
+.windows span + span { text-align: right; border-left: 1px solid var(--rule) }
+.finale h1 { font-size: clamp(44px, 4.5vw, 64px) }
+.receipt { border-block: 1px dashed #999581; padding: 13px 0; margin-bottom: 15px; font-size: 15px }
+.receipt small { display: block; margin-top: 7px }
+.receipt summary { margin: 7px 0 }
+.receipt .costs { margin: 12px 0 }
+.fileMerge { width: 100%; max-width: 540px; justify-self: center; overflow: visible }
+.oldRule, .newRule { opacity: 0; animation: joinNotes .85s ease-in-out both }
+.oldRule { --offset: -132px; --tilt: -9deg }
+.newRule { --offset: 132px; --tilt: 9deg }
+.repaired { opacity: 0; animation: fileNote 2.2s .72s both }
+.patch { animation: press .32s .9s both }
+.fileBox { animation: raiseBox .68s 1.75s both }
+.stamp { animation: press .48s 1.33s both }
+@keyframes joinNotes {
+  0%,30% { opacity: 1; transform: translateX(var(--offset)) rotate(var(--tilt)) }
+  88% { opacity: 1; transform: translateX(0) rotate(0) scale(.95) }
+  to { opacity: 0; transform: scale(.95) }
+}
+@keyframes fileNote {
+  0% { opacity: 0; transform: scale(.79) }
+  8%,52% { opacity: 1; transform: translateY(-5px) }
+  72% { opacity: 1; transform: translate(-30px,-75px) rotate(9deg) }
+  91% { opacity: 1; transform: translate(-53px,30px) skewY(10deg) scale(1.11) }
+  100% { opacity: 0; transform: translate(-53px,40px) skewY(10deg) scale(1.11) }
+}
+@keyframes press {
+  0% { opacity: 0; transform: scale(1.6) rotate(10deg) }
+  55% { opacity: 1; transform: scale(.91) }
+  78% { transform: scale(1.05) }
+  to { opacity: 1; transform: scale(1) }
+}
+@keyframes raiseBox { from { opacity: 0; transform: translateY(80px) } to { opacity: 1; transform: translateY(0) } }
+@keyframes underline { from { background-size: 0 6px } }
+@keyframes drawArrow { from { stroke-dashoffset: 300 } to { stroke-dashoffset: 0 } }
+@keyframes flip { 0% { transform: perspective(450px) rotateX(-89deg) } 75% { transform: perspective(450px) rotateX(6deg) } to { transform: rotateX(0) } }
+
+
+@media (max-width: 1000px) {
+  .challengeGrid { gap: 22px 4%; padding-right: 0 }
+  .challengeActions button:not(.link) { padding: 12px 14px; font-size: 15px }
+  .challengeActions .row { gap: 8px }
+  .papers { padding-right: 10px }
+  .swoop { width: 44px; right: -33px }
+  .handoffSlip { padding: 15px 17px }
+  .windows, .datePicker button { font-size: 14px }
+  .dateResult strong { font-size: 16px }
+  .hero .replayOption { gap: 12px }
+}
+@media (max-width: 760px) {
+  .landing .hero h1 { font-size: clamp(32px, 8.48vw, 54px); line-height: 1.12 }
+  .kicker { font-size: 12px; margin-bottom: 12px }
+  .hero { padding-top: 30px }
+  .hero .replayOption { font-size: 13px; gap: 5px }
+  .landing header { min-height: 65px }
+  .landing nav { gap: 12px }
+  .landing:has(.challenge) nav { display: contents }
+  .landing:has(.challenge) .live { font-size: 13px }
+  .landing:has(.challenge) nav > :is(button:not(.live), .workspaceLink) { font-size: 13px; padding: 6px 7px }
+  .landing:has(.challenge) .brand { font-size: 0; gap: 0 }
+  .challenge { width: min(90%, 515px) }
+  .challengeBar { padding: 10px 0; flex-wrap: nowrap; gap: 14px; font-size: 12px; text-align: right; line-height: 1.35 }
+  .challengeBar a { font-size: 13px; flex: none }
+  .challengeGrid { display: flex; flex-direction: column; padding: 17px 0; gap: 15px; min-height: 0 }
+  .story, .challengeActions { width: 100% }
+  .challenge h1, .finale h1 { font-size: clamp(30px, 8.4vw, 46px); line-height: 1.1 }
+  .challenge h1 br { display: none }
+  .story .kicker { margin: 0 0 6px; font-size: 11px }
+  .story > p { font-size: 15px; margin-top: 10px; line-height: 1.45 }
+  .challengeActions { margin-top: 4px }
+  .challengeActions .row { gap: 10px }
+  .challengeActions small { font-size: 13px }
+  .challengeActions button:not(.link) { font-size: 14px; gap: 6px; padding: 12px 13px }
+  .papers { width: 100%; padding-right: 14px }
+  .sheet { padding: 15px }
+  .papers .between { padding-bottom: 8px; gap: 4px }
+  .gradeSlip, .papers .between, .handoffSlip strong { font-size: 12px }
+  .gradeSlip { padding: 3px 6px }
+  .papers blockquote { margin: 10px 0; font-size: 20px }
+  .handoffSlip { margin-top: 13px; margin-left: 6%; width: 95%; padding: 10px 14px }
+  .handoffSlip p { font-size: 19px; margin: 3px 0 }
+  .clip { width: 19px; top: -22px; right: 14px }
+  .swoop { width: 34px; right: -22px }
+  .challenge summary { font-size: 13px }
+  .revealCheck { gap: 14px; margin-top: 14px; font-size: 13px }
+  .revealCheck .paperCalendar { width: 68px; font-size: 9px }
+  .dateSheet { width: 100% }
+  .dateScene { padding: 12px 3px 26px }
+  .dateResult { margin: 14px 0 10px; padding: 10px 0 }
+  .dateResult small, .handoffPeople .between { font-size: 13px }
+  .dateResult .between { gap: 3px }
+  .datePicker { gap: 5px }
+  .paperCalendar { width: 38%; font-size: clamp(13px, 3.8vw, 20px) }
+  .finale .fileMerge { width: 81%; max-width: 305px }
+  .finale { gap: 10px }
+  .receipt { font-size: 14px }
+}
+@media (max-width: 375px) {
+  .challengeActions button:not(.link) { padding: 11px 9px; font-size: 13px }
+  .landing:has(.challenge) .live svg, .landing:has(.challenge) nav :not(.live) svg { display: none }
+  .windows b { display: block }
+  .challengeBar { gap: 6px }
+  .landing .hero h1 { font-size: 8.5vw }
+}

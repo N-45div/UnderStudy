@@ -144,6 +144,10 @@ export function Changes({ targets, title, body, empty, applied }: ChangeProps) {
 
 type TestProps = { test: NonNullable<Heal["test"]> }
 
+export function handoffDate(iso: string) {
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+}
+
 function Check({ passed, label }: { passed: boolean; label: string }) {
   return <span className={"check " + (passed ? "passed" : "failed")}>
     <Icon name={passed ? "check" : "close"} size={16}/><span className="srOnly">{passed ? "Passed" : "Failed"} · </span>{label}
@@ -161,6 +165,8 @@ export function TestResult({ test }: TestProps) {
       {test.checks?.map(c => <Check key={c.label} {...c}/>)}
       {test.regressions.map((r, i) => r.passed != null &&
         <Check key={i} passed={r.passed} label={r.demoHistory ? "Monthly refunds · 30 days" : "Regression · " + r.question}/>)}
+      {test.dated?.map(d => <Check key={d.date} passed={d.passed}
+        label={handoffDate(d.date) + " · " + (d.passed ? d.approver : "Expected " + d.expected)}/>)}
     </div>
     {test.regressions.some(r => r.demoHistory) && <small>Re-asked a question from Acme demo history against the draft.</small>}
   </>
@@ -176,6 +182,15 @@ export function JumpToTest() {
 
 export function Evidence({ test }: TestProps) {
   return <>
+    {!!test.dated?.length && <details>
+      <summary>Handoff dates, answers and grades</summary>
+      <p>Each answer must name the expected approver, keep 14 days for annual and 30 for monthly, and earn a grounded grade.</p>
+      {test.dated.map(d => <div key={d.date}>
+        <div className="row"><strong>{d.date} · Expected {d.expected}</strong><Badge status={d.passed ? "passed" : "failed"}/></div>
+        <p>{draftLabel(d.answer)}</p>
+        <p><Badge status={d.verdict}/> {score(d.grade)} · {draftLabel(d.reason)}</p>
+      </div>)}
+    </details>}
     <details>
       <summary>Full answers and grader reasoning</summary>
       <div className="compare">{(["before", "after"] as const).map(side => <div key={side}>

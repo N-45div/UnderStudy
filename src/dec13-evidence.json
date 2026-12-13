@@ -1,0 +1,8 @@
+{
+  "answer": "Probably not as a standard refund. Annual plans are refundable only within 14 days of payment since the December 1, 2026 change, and this customer paid 20 days ago. Any refund after 14 days is an exception that needs approval: Priya Raman is out until January 5, so Marco Silva handles annual refund exceptions in her absence. Approve through Billing > Refund in the admin panel if approved, and money returns to the original card in 5-10 business days.",
+  "grade": 0.93,
+  "verdict": "grounded",
+  "handoff": "Handoff: Priya out Dec 18 - Jan 5",
+  "answerCost": 0.000714,
+  "healCost": 0.01185
+}

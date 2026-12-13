@@ -4,8 +4,10 @@ import { create } from "./api"
 import { Brand, Dialog, Icon, Problem, useAction } from "./ui"
 import { Workspace } from "./Workspace"
 import { Replay, ReplayLink } from "./Replay"
+import { Challenge, Pitch } from "./Challenge"
 import "./style.css"
 import "./workspace.css"
+import "./challenge.css"
 
 const storageKey = "understudy.workspace"
 function remembered() {
@@ -64,23 +66,30 @@ function CreateDialog({ close, fresh }: { close: () => void; fresh: boolean }) {
 
 function Landing({ open, previous }: { open: () => void; previous: string | null }) {
   const { busy, error, run } = useAction()
+  const playing = new URLSearchParams(location.search).has("challenge")
+  const live = <button className="link live" onClick={() => run(() => start(true))} disabled={busy}>
+    {busy ? "Creating demo…" : "Try the live demo"} <Icon name="diagonal" size={15}/>
+  </button>
   return <div className="landing" id="home">
     <header className="wide between">
       <Brand/>
-      <nav className="row" aria-label="Main"><a href="#how">How it works</a><a href="#agents">For agents</a>
-        {previous && <a href={"/w/" + previous}>My workspace</a>}
-        <button onClick={open}>Create workspace <Icon name="diagonal" size={15}/></button>
+      <nav className="row" aria-label="Main">
+        {playing ? live : <><a href="#how">How it works</a><a href="#agents">For agents</a></>}
+        {previous ? <a className="button workspaceLink" href={"/w/" + previous}>My workspace <Icon name="diagonal" size={15}/></a>
+          : <button onClick={open}>Create workspace <Icon name="diagonal" size={15}/></button>}
       </nav>
     </header>
-    <main>
+    {playing ? <><Problem error={error}/><Challenge/></> : <main>
       <section className="hero wide">
         <div>
-          <h1>A knowledge base<br/>that <em>heals itself.</em></h1>
-          <p>Give your team and AI agents answers backed by your notes. UnderStudy catches conflicts, tests a fix, and asks for your approval.</p>
+          <div className="kicker">Deploy previews for AI knowledge</div>
+          <h1>An AI tested its own fix.<br/>It scored <em>93%<svg viewBox="0 0 160 28" aria-hidden="true"><path d="M3 18Q69 -2 156 10Q68 6 25 25"/></svg></em>.<br/>Would you approve it?</h1>
+          <p><Pitch/></p>
           <div className="row">
-            <button className="primary" onClick={() => run(() => start(true))} disabled={busy}>{busy ? "Creating your demo…" : "Try the live demo"} <Icon name="arrow" size={21}/></button>
-            <ReplayLink/>
+            <a className="button primary" href="/?challenge">Try the challenge <Icon name="arrow" size={21}/></a>
+            {live}
           </div>
+          <div className="row replayOption"><small>One minute · No sign-up</small><ReplayLink/></div>
           <Problem error={error}/>
         </div>
         <img src={new URL("./files.svg", import.meta.url).href} width="540" height="450" alt="A mended document in a bright orange first-aid file box"/>
@@ -101,8 +110,8 @@ function Landing({ open, previous }: { open: () => void; previous: string | null
           <code>claude mcp add --transport http understudy &lt;mcp-url&gt;</code>
           <small>Open Connect in your workspace for the full command.</small></div>
       </section>
-    </main>
-    <footer className="wide between"><Brand/><span>Built with Netlify AI Gateway and Netlify Database</span></footer>
+    </main>}
+    {!playing && <footer className="wide between"><Brand/><span>Built with Netlify AI Gateway and Netlify Database</span></footer>}
   </div>
 }
 
@@ -110,12 +119,8 @@ function App() {
   const [creating, setCreating] = useState(false)
   const replay = new URLSearchParams(location.search).get("replay")
   if (replay !== null) return <Replay limited={replay === "limit"}/>
-  const previous = remembered()
+  const previous = remembered()?.match(/^[\w-]{8,64}$/)?.[0] ?? null
   const match = location.pathname.match(/^\/w\/([^/]+)\/?$/)
-  if (!match && previous && !location.hash && /^[\w-]{8,64}$/.test(previous)) {
-    location.replace("/w/" + previous)
-    return null
-  }
   const open = () => setCreating(true)
   return <>
     {match ? <Workspace workspaceKey={match[1]} remember={remember} fresh={open}/> : <Landing previous={previous} open={open}/>}
