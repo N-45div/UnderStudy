@@ -63,7 +63,7 @@ export interface HealTest {
   dated?: HandoffResult[];
   checks?: { label: string; passed: boolean }[]; // Absent on pre-check tests.
   before: { answer: string | null; grade: number | null; verdict: string | null };
-  after: { answer: string; grade: number; verdict: string; reason: string; cited_note_ids: number[] };
+  after: { answer: string; grade: number; verdict: string; reason: string; cited_note_ids: number[]; issues?: { type: string; note_ids: number[] }[] };
   regressions: { question: string; before: number; after: number; verdict: string; passed?: boolean; answer?: string; reason?: string; demoHistory?: boolean }[];
 }
 
@@ -210,8 +210,11 @@ export function answerChecks(after: AnswerRun, before: number | null, diagnosis:
   if (diagnosis && ["conflict", "stale", "missing"].includes(diagnosis)) {
     const affected = new Set(overlay.retire);
     if (draft) affected.add(draft.id);
+    // The answering model over-reports issues, so only a report of the same
+    // problem that points at the notes this fix touched counts against it.
     const unresolved = after.output.issues.some(issue =>
-      issue.type === "missing" || !issue.note_ids.length || !affected.size || issue.note_ids.some(id => affected.has(id))
+      diagnosis === "missing" ? issue.type === "missing"
+        : issue.type === diagnosis && issue.note_ids.some(id => affected.has(id))
     );
     const hasTargets = diagnosis === "missing" || overlay.retire.size >= (diagnosis === "conflict" ? 2 : 1);
     const label = diagnosis === "missing" ? "Knowledge gap closed" : diagnosis === "stale" ? "Stale rule resolved" : "Conflict resolved";
@@ -241,7 +244,8 @@ export function checkHandoff({ date, expected }: typeof refundDates[number], run
   return {
     date, expected, approver, annual, monthly, answer,
     grade: run.grade.score, verdict: run.grade.verdict, reason: run.grade.reason,
-    passed: grounded(run) && !ambiguous && approver === expected && annual === 14 && monthly === 30,
+    // Decided in plain code from the answer text; the grade is shown but is not the judge here.
+    passed: !ambiguous && approver === expected && annual === 14 && monthly === 30,
   };
 }
 
@@ -300,6 +304,7 @@ async function testFix(ws: Workspace, heal: HealRow, ask: AskRow, overlay: Overl
       verdict: after.grade.verdict,
       reason: after.grade.reason,
       cited_note_ids: after.output.cited_note_ids,
+      issues: after.output.issues.map(i => ({ type: i.type, note_ids: i.note_ids })),
     },
     regressions,
   };

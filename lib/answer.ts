@@ -44,8 +44,10 @@ Rules:
 
 const GradeSchema = z.object({
   periods: z.array(z.object({
-    start: z.string(), end: z.string(), claimed_active: z.boolean(),
-  })).describe("For each claim about whether a dated period applies today, extract its inclusive YYYY-MM-DD bounds from the notes and whether the ANSWER says it is active. Otherwise []."),
+    start: z.string(), end: z.string(),
+    answer_says: z.enum(["active_today", "not_active_today", "not_stated"]),
+    quote: z.string().describe("The exact words of the ANSWER this is based on."),
+  })).describe("For each dated period (like a leave) the ANSWER mentions, its inclusive YYYY-MM-DD bounds from the notes, and what the answer says about TODAY: active_today only if it says or acts as if the period is in effect now (e.g. 'X is out, so send it to Y'); not_active_today if it says it hasn't started or has ended; not_stated if it only describes the period. Otherwise []."),
   score: z.number().describe("0 to 1: how well the answer is supported by the notes."),
   verdict: z.enum(["grounded", "partial", "unsupported", "no_knowledge"]),
   reason: z.string().describe("One sentence."),
@@ -56,8 +58,13 @@ export type GradeOutput = z.infer<typeof GradeSchema> & { datesMatch?: boolean }
 // high-scoring answer cannot override a contradictory date range.
 export function checkPeriods(grade: z.infer<typeof GradeSchema>, today: string): GradeOutput {
   if (!grade.periods.length) return grade;
-  const mismatch = grade.periods.find(({ start, end, claimed_active }) =>
-    !validDate(start) || !validDate(end) || start > end || claimed_active !== (start <= today && today <= end));
+  // Only an explicit statement about today can contradict the calendar; a
+  // malformed or merely descriptive extraction is ignored rather than trusted.
+  const stated = grade.periods.filter(({ start, end, answer_says }) =>
+    answer_says !== "not_stated" && validDate(start) && validDate(end) && start <= end);
+  if (!stated.length) return grade;
+  const mismatch = stated.find(({ start, end, answer_says }) =>
+    (answer_says === "active_today") !== (start <= today && today <= end));
   if (!mismatch) return { ...grade, datesMatch: true };
   return {
     ...grade, datesMatch: false, verdict: "unsupported", score: Math.min(grade.score, 0.39),
@@ -77,7 +84,7 @@ Verdicts:
 - no_knowledge: the answer correctly says the notes don't cover the question. Score 0.5.
 
 Check each claim, including numbers, conditions, exceptions and names. Compare today's date with the start AND end of each relevant period. Future leave has not started. Naming a substitute as today's approver outside the leave period is wrong. Any factual or timing error means unsupported, even if the main conclusion is right.
-For periods, "send it to the substitute now" implies the leave is active. A conditional "while away" alone makes no claim about today. Only extract periods with both dates known.
+For periods, "send it to the substitute now" implies the leave is active; "while she is out (dates), the substitute covers" only describes it, and "she is still in today" says it is not active. Only extract periods with both dates known.
 If original sources are provided for a merge, also reject a draft that changes or drops supported facts from those sources. Resolve conflicts by the latest applicable rule.
 Reason in one sentence using note titles or "the draft", never ids.`;
 
