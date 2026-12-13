@@ -2,7 +2,7 @@ import { z } from "zod";
 import { db, sql } from "./db.ts";
 import { DEMO_QUESTIONS, HISTORY_ASKER, MONTHLY_QUESTION } from "./seed.ts";
 import refundDates from "./refund-dates.json" with { type: "json" };
-import { CONFIDENT_GRADE, PASS_GRADE, ROUTE_MODEL, runAnswer, type AnswerRun, type Overlay } from "./answer.ts";
+import { CONFIDENT_GRADE, PASS_GRADE, ROUTE_MODEL, runAnswer, sameTopic, type AnswerRun, type Overlay } from "./answer.ts";
 import { notesByIds, renderNotes, type Note, type Workspace } from "./knowledge.ts";
 import { BudgetExceededError, callJson, ModelOutputError, rateLimited } from "./llm/index.ts";
 
@@ -211,10 +211,11 @@ export function answerChecks(after: AnswerRun, before: number | null, diagnosis:
     const affected = new Set(overlay.retire);
     if (draft) affected.add(draft.id);
     // The answering model over-reports issues, so only a report of the same
-    // problem that points at the notes this fix touched counts against it.
+    // problem, between same-topic notes, that touches this fix counts.
     const unresolved = after.output.issues.some(issue =>
       diagnosis === "missing" ? issue.type === "missing"
         : issue.type === diagnosis && issue.note_ids.some(id => affected.has(id))
+          && (new Set(issue.note_ids).size < 2 || sameTopic(after.notes, issue.note_ids))
     );
     const hasTargets = diagnosis === "missing" || overlay.retire.size >= (diagnosis === "conflict" ? 2 : 1);
     const label = diagnosis === "missing" ? "Knowledge gap closed" : diagnosis === "stale" ? "Stale rule resolved" : "Conflict resolved";

@@ -127,8 +127,10 @@ export async function gradeAnswer(
     {
       model: GRADER_MODEL,
       system: GRADE_SYSTEM,
-      effort: "low",
-      maxTokens: 4000,
+      // Haiku 5.5 thinks adaptively; at "low" it misread dates ("Priya is out"
+      // on Dec 13) in production. "medium" costs well under a cent per grade.
+      effort: "medium",
+      maxTokens: 8000,
       schema: GradeSchema,
       prompt: [
         `Today is ${today}.`,
@@ -195,20 +197,25 @@ export async function runAnswer(
   return { output, grade, notes, model, effort, latencyMs: Date.now() - started };
 }
 
+/**
+ * Do the notes an issue names cover the same topic? Every pair must share at
+ * least two tags. The answering model over-reports conflicts and staleness
+ * between notes that merely mention each other (a refund rule and someone's
+ * handoff note), and this separates those from real clashes.
+ */
+export function sameTopic(notes: Note[], ids: number[]): boolean {
+  const byId = new Map(notes.map((n) => [n.id, n]));
+  const named = [...new Set(ids)].map((id) => byId.get(id)).filter((n): n is Note => !!n);
+  return named.length >= 2 && named.every((a, i) => named.slice(i + 1).every((b) =>
+    a.tags.filter((t) => b.tags.includes(t)).length >= 2));
+}
+
 /** Should this answer open a healing case? Returns the trigger, or null. */
 export function healTrigger(run: AnswerRun): { trigger: "self_report" | "low_grade"; detail: string } | null {
-  // The answering model over-reports "stale" (e.g. between a refund note and
-  // someone's handoff note). When the grader is confident the answer is
-  // grounded, a stale report only counts if the notes it names are on the
-  // same topic: every pair shares at least two tags.
+  // When the grader is confident the answer is grounded, a stale report only
+  // counts if the notes it names are on the same topic.
   const confident = run.grade.verdict === "grounded" && run.grade.score >= CONFIDENT_GRADE;
-  const byId = new Map(run.notes.map((n) => [n.id, n]));
-  const sameTopic = (ids: number[]) => {
-    const notes = [...new Set(ids)].map((id) => byId.get(id)).filter((n): n is Note => !!n);
-    return notes.length >= 2 && notes.every((a, i) => notes.slice(i + 1).every((b) =>
-      a.tags.filter((t) => b.tags.includes(t)).length >= 2));
-  };
-  const issue = run.output.issues.find((i) => i.type !== "stale" || !confident || sameTopic(i.note_ids));
+  const issue = run.output.issues.find((i) => i.type !== "stale" || !confident || sameTopic(run.notes, i.note_ids));
   if (issue) {
     return { trigger: "self_report", detail: `${issue.type}: ${issue.detail}` };
   }
