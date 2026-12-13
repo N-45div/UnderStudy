@@ -3,8 +3,8 @@ import { sql } from "./db.ts";
 import { healTrigger, runAnswer } from "./answer.ts";
 import { openHeal, type HealTrigger } from "./heal.ts";
 import { notesByIds, type Workspace } from "./knowledge.ts";
-import { BudgetExceededError, ModelOutputError } from "./llm/index.ts";
-import { DEMO_NAME, seedDemo } from "./seed.ts";
+import { BudgetExceededError, ModelOutputError, rateLimited } from "./llm/index.ts";
+import { DEMO_NAME, HISTORY_ASKER, seedDemo } from "./seed.ts";
 
 export class UserError extends Error {
   constructor(
@@ -151,7 +151,7 @@ export async function askQuestion(
   } catch (error) {
     console.error("ask failed", askId, error);
     const message =
-      error instanceof BudgetExceededError
+      rateLimited(error) ? "AI Gateway rate limit reached." : error instanceof BudgetExceededError
         ? `The demo's AI budget for this ${error.window} is used up, so UnderStudy is resting. Please come back ${error.window === "day" ? "tomorrow" : "next month"}.`
         : error instanceof ModelOutputError
           ? "The model couldn't produce an answer for this one."
@@ -215,8 +215,8 @@ export async function billSummary(ws: Workspace) {
   const [answers] = (await sql`
     SELECT count(*)::int AS total,
            count(*) FILTER (WHERE verdict = 'grounded')::int AS grounded,
-           count(*) FILTER (WHERE verdict IN ('partial', 'unsupported', 'no_knowledge'))::int AS flagged
-    FROM asks WHERE workspace_id = ${ws.id}`) as Record<string, number>[];
+           count(*) FILTER (WHERE heal_id IS NOT NULL)::int AS flagged
+    FROM asks WHERE workspace_id = ${ws.id} AND NOT (model IS NULL AND asker = ${HISTORY_ASKER})`) as Record<string, number>[];
   const [heals] = (await sql`
     SELECT count(*) FILTER (WHERE status = 'applied')::int AS applied,
            count(*) FILTER (WHERE status IN ('ready', 'needs_input'))::int AS waiting
