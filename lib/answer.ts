@@ -197,10 +197,18 @@ export async function runAnswer(
 
 /** Should this answer open a healing case? Returns the trigger, or null. */
 export function healTrigger(run: AnswerRun): { trigger: "self_report" | "low_grade"; detail: string } | null {
-  // The answering model over-reports "stale"; when the independent grader is
-  // confident the answer is grounded, that alone isn't worth a diagnosis.
+  // The answering model over-reports "stale" (e.g. between a refund note and
+  // someone's handoff note). When the grader is confident the answer is
+  // grounded, a stale report only counts if the notes it names are on the
+  // same topic: every pair shares at least two tags.
   const confident = run.grade.verdict === "grounded" && run.grade.score >= CONFIDENT_GRADE;
-  const issue = run.output.issues.find((i) => i.type !== "stale" || !confident);
+  const byId = new Map(run.notes.map((n) => [n.id, n]));
+  const sameTopic = (ids: number[]) => {
+    const notes = [...new Set(ids)].map((id) => byId.get(id)).filter((n): n is Note => !!n);
+    return notes.length >= 2 && notes.every((a, i) => notes.slice(i + 1).every((b) =>
+      a.tags.filter((t) => b.tags.includes(t)).length >= 2));
+  };
+  const issue = run.output.issues.find((i) => i.type !== "stale" || !confident || sameTopic(i.note_ids));
   if (issue) {
     return { trigger: "self_report", detail: `${issue.type}: ${issue.detail}` };
   }
