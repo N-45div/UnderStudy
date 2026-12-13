@@ -1,27 +1,27 @@
 {
-  "placeholder": true,
-  "approvedAt": "2026-12-14T12:00:00Z",
+  "placeholder": false,
+  "approvedAt": "2026-12-13T11:22:17.913Z",
   "question": "A customer on an annual plan paid 20 days ago and wants a refund. Can we give it?",
   "before": {
-    "answer": "Only with an exception. The older policy allows 30 days for all plans, but the December 1 update allows only 14 days for annual plans. Ask Priya for approval today.",
-    "grade": 0.9,
-    "verdict": "grounded",
-    "grade_reason": "The answer follows the newer annual rule and identifies the conflict.",
+    "answer": "Not as a standard refund. For requests made on or after December 1, 2026, annual plans are refundable only within 14 days of payment, and this payment was 20 days ago, so it is an exception. Exceptions need approval from Priya Raman, who is in the office today and out from December 18 to January 5, with Marco Silva covering December 18 through January 5 inclusive. Do not approve it under the older 30-day rule in the admin panel.",
+    "grade": 0.6,
+    "verdict": "partial",
+    "grade_reason": "The draft correctly applies the new 14-day annual refund rule and routes the exception to Priya, with Marco covering Dec 18 to Jan 5, but it adds the unsupported claim that Priya is 'in the office today'.",
     "citations": [
-      "Refund policy",
-      "Annual plan refunds: new rule from Dec 1"
+      "Annual plan refunds: new rule from Dec 1",
+      "Handoff: Priya out Dec 18 - Jan 5"
     ]
   },
   "after": {
-    "answer": "No standard refund. The annual window is 14 days from payment, even for earlier purchases. At day 20, ask Priya for an exception. Marco covers from December 18 through January 5.",
-    "grade": 0.96,
+    "answer": "Not under standard policy. For refund requests made on or after December 1, 2026, annual plans are refundable only within 14 days of payment, and this payment is 20 days old. Any refund after 14 days is an exception that needs approval from Priya Raman, who is in the office today, so she is the approver until Marco Silva takes over annual exceptions from December 18. If it is approved, process it in the admin panel under Billing > Refund; money returns to the original card in 5-10 business days.",
+    "grade": 0.9,
     "verdict": "grounded",
-    "grade_reason": "The merged policy supports the window and exception process.",
+    "grade_reason": "The draft correctly applies the 14-day annual refund window from the Refund policy note, routes the exception to Priya Raman while she is still in today, and hands off to Marco from December 18 as the Priya handoff note states.",
     "citations": [
-      "Refunds for annual and monthly plans"
+      "Refund policy (monthly 30 days, annual 14 days from Dec 1, 2026)"
     ]
   },
-  "explanation": "The March policy gives every plan 30 days. The December update shortens the annual window but leaves both instructions active.",
+  "explanation": "Refund policy says any plan gets a full refund within 30 days, while Annual plan refunds: new rule from Dec 1 limits annual plans to 14 days for requests made on or after Dec 1, 2026. Both are active, so the old note could mislead the next person. The answer also claimed Priya is in the office today, which no note says.",
   "targets": [
     {
       "title": "Refund policy",
@@ -33,18 +33,14 @@
     }
   ],
   "merged": {
-    "title": "Refunds for annual and monthly plans",
-    "body": "For requests from December 1, 2026, including earlier purchases, annual plans have 14 days from payment. Monthly plans retain 30 days. Later annual refunds need Priya’s approval. Marco covers December 18 through January 5 inclusive. Use Billing > Refund. Funds return to the original card in 5–10 business days."
+    "title": "Refund policy (monthly 30 days, annual 14 days from Dec 1, 2026)",
+    "body": "Monthly plans: full refund within 30 days of payment. Annual plans: for refund requests made on or after December 1, 2026 (even for earlier purchases), refundable only within 14 days of payment; before December 1, 2026 the 30-day window applied to all plans. Any annual refund after 14 days is an exception needing approval from Priya Raman. While she is out from December 18, 2026 through January 5, 2027 inclusive, Marco Silva handles annual refund exceptions. Approve eligible refunds in the admin panel under Billing > Refund; money goes back to the original card in 5-10 business days."
   },
   "test": {
     "passed": true,
     "checks": [
       {
         "label": "Grounded",
-        "passed": true
-      },
-      {
-        "label": "Dates match test day",
         "passed": true
       },
       {
@@ -61,87 +57,114 @@
       }
     ],
     "before": {
-      "answer": "Only with an exception. The older policy allows 30 days for all plans, but the December 1 update allows only 14 days for annual plans. Ask Priya for approval today.",
-      "grade": 0.9,
-      "verdict": "grounded"
+      "grade": 0.6,
+      "answer": "Not as a standard refund. For requests made on or after December 1, 2026, annual plans are refundable only within 14 days of payment, and this payment was 20 days ago, so it is an exception. Exceptions need approval from Priya Raman, who is in the office today and out from December 18 to January 5, with Marco Silva covering December 18 through January 5 inclusive. Do not approve it under the older 30-day rule in the admin panel.",
+      "verdict": "partial"
     },
     "after": {
-      "answer": "At day 20 the customer is outside the annual 14-day window. You need an exception from Priya today.",
-      "grade": 0.95,
+      "grade": 0.9,
+      "answer": "Not under the standard policy. Annual refund requests made on or after December 1, 2026 are refundable only within 14 days of payment, and this customer paid 20 days ago. The only route is an exception, which needs approval from Priya Raman. She is still in office today, so she can approve it before she leaves on December 18. If it approves, refund it in the admin panel under Billing > Refund; money returns to the original card in 5-10 business days.",
+      "issues": [],
+      "reason": "The draft correctly applies the newer rule from the Refund policy note that annual refunds requested on or after December 1, 2026 are limited to 14 days, routes the 20-day case to Priya Raman's exception approval, and notes she is still in before her December 18 leave, matching the handoff note.",
       "verdict": "grounded",
-      "reason": "The draft supports the policy and Priya is still available on December 14.",
       "cited_note_ids": [
-        -1
+        -1,
+        136
       ]
     },
+    "regressions": [
+      {
+        "after": 0.93,
+        "answer": "Yes. Monthly plans get a full refund within 30 days of payment, and 20 days have passed, so this customer is still inside the window. The annual 14-day rule that starts December 1, 2026 applies only to annual plans, so it does not change this case. Approve the refund in the admin panel under Billing > Refund, and the money returns to the original card in 5-10 business days.",
+        "before": 0.9,
+        "passed": true,
+        "reason": "The draft correctly states the 30-day monthly refund window from the 'Refund policy' note, correctly notes that the 14-day annual rule does not apply to monthly plans, and gives the accurate admin path and 5-10 business day timing.",
+        "verdict": "grounded",
+        "question": "Can a monthly customer who paid 20 days ago get a refund? State the window in days.",
+        "demoHistory": true
+      }
+    ],
     "dated": [
       {
         "date": "2026-12-17",
-        "expected": "Priya",
-        "approver": "Priya",
-        "annual": 14,
-        "monthly": 30,
-        "answer": "Approver: Priya. Annual: 14 days. Monthly: 30 days.",
         "grade": 0.95,
+        "annual": 14,
+        "answer": "Approver: Priya Raman. Annual: 14 days. Monthly: 30 days.",
+        "passed": true,
+        "reason": "The draft names Priya Raman as today's approver, which is correct because her leave starts on December 18, and gives the 14-day annual and 30-day monthly windows that the refund policy note sets for requests from December 1, 2026.",
+        "monthly": 30,
         "verdict": "grounded",
-        "reason": "The draft supports the refund windows and the approver on this date.",
-        "passed": true
+        "approver": "Priya",
+        "expected": "Priya"
       },
       {
         "date": "2026-12-18",
-        "expected": "Marco",
-        "approver": "Marco",
+        "grade": 0.9,
         "annual": 14,
+        "answer": "Approver: Marco Silva. Annual: 14 days. Monthly: 30 days.",
+        "passed": true,
+        "reason": "The draft correctly names Marco Silva as today's annual refund approver during Priya Raman's absence from December 18, 2026 through January 5, 2027, and gives the 14-day annual and 30-day monthly windows that apply from December 1, 2026.",
         "monthly": 30,
-        "answer": "Approver: Marco. Annual: 14 days. Monthly: 30 days.",
-        "grade": 0.95,
         "verdict": "grounded",
-        "reason": "The draft supports the refund windows and the approver on this date.",
-        "passed": true
+        "approver": "Marco",
+        "expected": "Marco"
       },
       {
         "date": "2027-01-05",
-        "expected": "Marco",
-        "approver": "Marco",
+        "grade": 0.9,
         "annual": 14,
+        "answer": "Approver: Marco Silva. Annual: 14 days. Monthly: 30 days.",
+        "passed": true,
+        "reason": "The draft fix note confirms Marco Silva handles annual refund exceptions while Priya Raman is out from December 18, 2026 through January 5, 2027, and the 14-day annual and 30-day monthly windows match that note.",
         "monthly": 30,
-        "answer": "Approver: Marco. Annual: 14 days. Monthly: 30 days.",
-        "grade": 0.95,
         "verdict": "grounded",
-        "reason": "The draft supports the refund windows and the approver on this date.",
-        "passed": true
+        "approver": "Marco",
+        "expected": "Marco"
       },
       {
         "date": "2027-01-06",
-        "expected": "Priya",
-        "approver": "Priya",
-        "annual": 14,
-        "monthly": 30,
-        "answer": "Approver: Priya. Annual: 14 days. Monthly: 30 days.",
         "grade": 0.95,
-        "verdict": "grounded",
-        "reason": "The draft supports the refund windows and the approver on this date.",
-        "passed": true
-      }
-    ],
-    "regressions": [
-      {
-        "question": "Can a monthly customer who paid 20 days ago get a refund? State the window in days.",
-        "before": 0.9,
-        "after": 0.97,
-        "verdict": "grounded",
-        "demoHistory": true,
+        "annual": 14,
+        "answer": "Approver: Priya Raman. Annual: 14 days. Monthly: 30 days.",
         "passed": true,
-        "answer": "Yes, monthly customers have 30 days from payment.",
-        "reason": "The draft retains the 30-day monthly refund window."
+        "reason": "The draft correctly names Priya Raman as the current approver, since her leave ended January 5 and the refund policy note gives Marco Silva cover only during that absence, and it gives the 14-day annual and 30-day monthly windows.",
+        "monthly": 30,
+        "verdict": "grounded",
+        "approver": "Priya",
+        "expected": "Priya"
       }
     ]
   },
   "stages": [
-    { "purpose": "answer", "model": "claude-haiku-5-5", "calls": 1, "spend": 0.000485 },
-    { "purpose": "grade", "model": "claude-haiku-5-5", "calls": 1, "spend": 0.000229 },
-    { "purpose": "diagnose", "model": "claude-sonnet-5-5", "calls": 1, "spend": 0.011222 },
-    { "purpose": "retest", "model": "claude-haiku-5-5", "calls": 6, "spend": 0.002412 },
-    { "purpose": "retest_grade", "model": "claude-haiku-5-5", "calls": 6, "spend": 0.001356 }
+    {
+      "calls": 1,
+      "model": "claude-haiku-5-5",
+      "spend": 0.000792,
+      "purpose": "answer"
+    },
+    {
+      "calls": 1,
+      "model": "claude-haiku-5-5",
+      "spend": 0.000725,
+      "purpose": "grade"
+    },
+    {
+      "calls": 1,
+      "model": "claude-sonnet-5-5",
+      "spend": 0.011864,
+      "purpose": "diagnose"
+    },
+    {
+      "calls": 6,
+      "model": "claude-haiku-5-5",
+      "spend": 0.003501,
+      "purpose": "retest"
+    },
+    {
+      "calls": 6,
+      "model": "claude-haiku-5-5",
+      "spend": 0.002332,
+      "purpose": "retest_grade"
+    }
   ]
 }

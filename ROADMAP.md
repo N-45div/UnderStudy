@@ -42,7 +42,7 @@ Positioning: **Deploy previews for AI knowledge.** Changes to what agents know g
 - [x] Recorded replay of a real production run, shown whenever the shared AI budget is spent
 - [x] Healing case leads with the decision (before/after, checks, approve) and has a real regression check
 - [x] Smaller fixes: Bill "flagged", per-step primitive and cost, atomic approve, no duplicate paid cases, badge overlap
-- [ ] "The AI gave itself 93%": landing challenge built on the real Dec 13 failure, with the Dec 17/18/Jan 5/Jan 6 handoff calendar
+- [x] "The AI gave itself 93%": landing challenge built on the real Dec 13 failure, with the Dec 17/18/Jan 5/Jan 6 handoff calendar; real production replay recorded (all four dated checks pass)
 
 ## Day 4 · Mon Dec 14 — the rest of the story, then ship
 - [ ] Recall: after a fix is approved, find past answers (people and agents) that cited the retired note and recheck them ("UnderStudy remembers who it told")
