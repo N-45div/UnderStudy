@@ -3,6 +3,7 @@ import { useState } from "react"
 import { create } from "./api"
 import { Brand, Dialog, Icon, Problem, useAction } from "./ui"
 import { Workspace } from "./Workspace"
+import { Replay, ReplayLink } from "./Replay"
 import "./style.css"
 import "./workspace.css"
 
@@ -16,7 +17,7 @@ function remember(key: string) {
 
 const steps = [
   ["Ask a question", "A teammate or agent asks about refunds. UnderStudy answers with citations from your notes."],
-  ["Spot the conflict", "One policy says 30 days. Another says 14. UnderStudy flags the conflict and a second model grades the answer."],
+  ["Spot the conflict", "One policy says 30 days. Another says 14. UnderStudy flags the conflict, then grades the answer in a separate AI call."],
   ["Test a fix", "UnderStudy merges the policies on a temporary copy, then rechecks the answer and earlier questions."],
   ["Approve the change", "You review the results and decide what goes live. Ask again to see the corrected source."],
 ]
@@ -78,7 +79,7 @@ function Landing({ open, previous }: { open: () => void; previous: string | null
           <p>Give your team and AI agents answers backed by your notes. UnderStudy catches conflicts, tests a fix, and asks for your approval.</p>
           <div className="row">
             <button className="primary" onClick={() => run(() => start(true))} disabled={busy}>{busy ? "Creating your demo…" : "Try the live demo"} <Icon name="arrow" size={21}/></button>
-            <span className="quiet">{busy ? "Preparing Acme Ledger’s notes" : "No sign-up required"}</span>
+            <ReplayLink/>
           </div>
           <Problem error={error}/>
         </div>
@@ -107,6 +108,8 @@ function Landing({ open, previous }: { open: () => void; previous: string | null
 
 function App() {
   const [creating, setCreating] = useState(false)
+  const replay = new URLSearchParams(location.search).get("replay")
+  if (replay !== null) return <Replay limited={replay === "limit"}/>
   const previous = remembered()
   const match = location.pathname.match(/^\/w\/([^/]+)\/?$/)
   if (!match && previous && !location.hash && /^[\w-]{8,64}$/.test(previous)) {

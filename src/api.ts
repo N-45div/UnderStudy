@@ -1,5 +1,5 @@
 import type { AskView, billSummary, createWorkspace } from "../lib/service"
-import type { workspaceSummary } from "../lib/views"
+import type { Stage, workspaceSummary } from "../lib/views"
 import type { Note } from "../lib/knowledge"
 import type { Fix, HealStatus, HealTest, HealTrigger } from "../lib/heal"
 
@@ -25,6 +25,8 @@ export interface Heal {
   test: HealTest | null
   error: string | null
   cost_usd: number
+  stages: Stage[]
+  retrieval: string | null
   created_at: string
   updated_at: string
   resolved_at: string | null
@@ -54,12 +56,16 @@ export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message) }
 }
 
+export const limited = (message?: string | null) => /budget|rate limit|too many requests/i.test(message ?? "")
+export const showFallback = () => location.replace("/?replay=limit")
+
 async function request<T>(path: string, body?: object): Promise<T> {
   const res = await fetch("/api/" + path, body && {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   }).catch(() => { throw new ApiError("Can’t reach UnderStudy. Check your connection and try again.", 0) })
   const data: unknown = await res.json().catch(() => undefined)
   if (!res.ok) {
+    if (res.status === 429 && (body || path.endsWith("/heals"))) showFallback()
     const reason = data !== null && typeof data === "object" && "error" in data && typeof data.error === "string" && data.error
     throw new ApiError(reason || (res.status === 429 ? "Too many requests. Try again later." : "Couldn’t complete the request. Try again."), res.status)
   }

@@ -19,11 +19,12 @@ export function BillView({ api, version }: { api: Client; version: number }) {
         <div className="metrics">
           <div><h4>Total spend</h4><strong>{money(t.spend)}</strong><small>{t.calls} model calls</small></div>
           <div><h4>Per grounded answer</h4><strong>{money(data.cost_per_grounded_answer)}</strong><small>{answers.grounded} grounded of {answers.total} questions</small></div>
-          <div><h4>Answering</h4><strong>{money(Math.max(0, t.spend - t.healing_spend))}</strong><small>{answers.flagged} flagged answers</small></div>
+          <div><h4>Answering</h4><strong>{money(Math.max(0, t.spend - t.healing_spend))}</strong><a href="#healing" className="link quiet">{answers.flagged} flagged for healing</a></div>
           <div><h4>Healing</h4><strong>{money(t.healing_spend)}</strong><small>{heals.applied} applied · {heals.waiting} waiting</small></div>
         </div>
         {!!t.spend && <div className="meter" aria-hidden="true"><div style={{width: t.healing_spend / t.spend * 100 + "%"}}/></div>}
         <small>{t.input_tokens.toLocaleString()} input tokens · {t.output_tokens.toLocaleString()} output tokens</small>
+        <p>Cost per grounded answer includes all AI spend, including healing. A grounded answer can still flag a conflict. Flagged answers have a healing case.</p>
         <p>{data.note.replace("; ", ". ")}</p>
         {t.unpriced_calls > 0 && <p className="notice">Totals exclude {t.unpriced_calls} unpriced {t.unpriced_calls === 1 ? "call" : "calls"}. A dash indicates an unknown cost.</p>}
       </section>

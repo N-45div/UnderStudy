@@ -1,4 +1,6 @@
 import { useState } from "react"
+import { limited } from "./api"
+import { ReplayLink } from "./Replay"
 import type { Ask, Client, Heal, Suggestion, Summary } from "./api"
 import { Badge, date, Icon, Loading, money, Problem, score, useAction, type useLoad } from "./ui"
 
@@ -10,6 +12,7 @@ interface Props {
   watch?: () => void
   pending: string
   ask: (question: string) => void
+  suggest: (s: Suggestion) => void
   answer?: Ask
   id?: number
   history: ReturnType<typeof useLoad<Ask[]>>
@@ -36,12 +39,12 @@ export function Questions(props: Props) {
   return <>
     <div className={guided ? "srOnly" : "between heading"}>
       <div><h1>Ask UnderStudy</h1><p>{n} active {n === 1 ? "note" : "notes"} · {summary.answer_model}</p></div>
-      {watch && <button className="primary" disabled={!!pending} onClick={watch}><Icon name="play"/> Watch it heal</button>}
+      {watch && <div className="row"><ReplayLink/><button className="primary" disabled={!!pending} onClick={watch}><Icon name="play"/> Watch it heal</button></div>}
     </div>
     <div className="columns">
       <div className="stack">
         {guided && result}
-        {guided && answer && saml && !pending && <button className="link" onClick={() => ask(saml.question)}>
+        {guided && answer && answer.verdict !== "error" && saml && !pending && <button className="link" onClick={() => ask(saml.question)}>
           Try missing knowledge · SAML SSO <Icon name="arrow"/>
         </button>}
         <form className="composer panel" onSubmit={e => { e.preventDefault(); submit() }}>
@@ -58,7 +61,7 @@ export function Questions(props: Props) {
           <button className="link" aria-expanded={expanded || !id} onClick={() => setExpanded(!expanded)} disabled={!id}>
             <Icon name="spark"/> Demo questions {id && <Icon name="down"/>}</button>
           {(!id || expanded) && <div className="panel list suggestions">
-            {suggestions.map(s => <button key={s.question} disabled={!!pending} onClick={() => ask(s.question)}>
+            {suggestions.map(s => <button key={s.question} disabled={!!pending} onClick={() => props.suggest(s)}>
               <span>{s.question}{summary.is_demo && <small>{s.expect}</small>}</span><Icon name="diagonal"/>
             </button>)}
           </div>}
@@ -89,14 +92,16 @@ function Answer({ api, answer: a, cases, feedback, ask, refresh }: Props & { ans
     refresh()
     if (result.heal_id) feedback(result.heal_id)
   })
-  const budget = /budget/i.test(a.grade_reason ?? "")
+  const budget = limited(a.grade_reason)
+  const baseline = a.asker === "Acme demo history" && !a.model
   return <article className="panel stack">
     <small>{a.asker === a.channel ? (a.channel === "web" ? "Web" : a.channel) : a.asker + " via " + a.channel} · {date(a.created_at)}</small>
     <h2 className="question">{a.question}</h2>
     {!a.verdict ? <Loading>Waiting for an answer…</Loading> : a.verdict === "error" ?
       <div className="notice danger stack" role="alert">
-        <strong>{budget ? "AI budget reached" : "Answer unavailable"}</strong>
+        <strong>{budget ? "Live limit reached" : "Answer unavailable"}</strong>
         <p>{a.grade_reason || "UnderStudy couldn’t answer this question."}</p>
+        <ReplayLink/>
         {!budget && <>{import.meta.env.DEV && <p>AI answers are only available on the deployed site.</p>}
           <button onClick={() => ask(a.question)}>Try again</button></>}
       </div>
@@ -107,15 +112,16 @@ function Answer({ api, answer: a, cases, feedback, ask, refresh }: Props & { ans
             <Icon name="note"/><span>#{n.id} · {n.title} <small>by {n.author}{n.status !== "active" && " · " + n.status}</small></span>
           </a>)}
         </div>}
-        {a.heads_ups.map((h, i) => <div className="notice" key={i}><strong>Heads-up</strong> {h.text} <a className="link" href={"#knowledge/" + h.note_id}>{h.note_title || "View note"}</a></div>)}
-        <div className="grade"><div className="row"><strong>Independent grade</strong> <Badge status={a.verdict}/> {score(a.grade)}</div>
+        {!!a.heads_ups.length && <details><summary>Heads-ups ({a.heads_ups.length})</summary>
+          {a.heads_ups.map((h, i) => <div className="notice" key={i}>{h.text} <a className="link" href={"#knowledge/" + h.note_id}>{h.note_title || "View note"}</a></div>)}</details>}
+        <div className="grade"><div className="row"><strong>{baseline ? "Demo baseline" : "Answer grade"}</strong> <Badge status={a.verdict}/> {score(a.grade)}</div>
           <p>{a.grade_reason}</p></div>
         {a.issues.map((issue, i) => <div key={i} className="notice"><Badge status={issue.type}/> {issue.detail}</div>)}
       </>}
     {heal && <a className="caseLink between" href={"#healing/" + heal.id}><span className="row"><Icon name="healing"/> Healing case #{heal.id} <Badge status={heal.status}/></span><Icon name="arrow"/></a>}
     <div className="between">
-      <small>{a.cost_usd != null ? money(a.cost_usd) : "Cost unavailable"}{a.model && " · " + a.model}{a.latency_ms != null && " · " + (a.latency_ms / 1000).toFixed(1) + "s"}</small>
-      {a.verdict && a.verdict !== "error" && <div className="row">
+      <small>{baseline ? "Seeded example · no AI call" : a.cost_usd != null ? money(a.cost_usd) : "Cost unavailable"}{a.model && " · " + a.model}{a.latency_ms != null && " · " + (a.latency_ms / 1000).toFixed(1) + "s"}</small>
+      {!baseline && a.verdict && a.verdict !== "error" && <div className="row">
         <small>{a.feedback ? "Feedback saved" : "Helpful?"}</small>
         <button className="icon" aria-pressed={a.feedback === "up"} aria-label="Thumbs up" disabled={busy} onClick={() => rate("up")}><Icon name="up"/></button>
         <button className="icon thumbDown" aria-pressed={a.feedback === "down"} aria-expanded={correcting} aria-label="Thumbs down" disabled={busy} onClick={() => setCorrecting(!correcting)}><Icon name="up"/></button>

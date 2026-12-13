@@ -16,6 +16,15 @@
 }
 * { box-sizing: border-box }
 body, h1, h2, h3, h4, p, pre, dl, dd, ol { margin: 0 }
+/* Netlify's public HUD floats over the lower right of the viewport. Keep
+   the scrollable area above it where the side margin cannot fit the badge. */
+@media (max-width: 1540px) {
+  html:has(script[data-nf-variant="public"]) #root {
+    height: calc(100dvh - 68px - env(safe-area-inset-bottom));
+    overflow: auto;
+    border-bottom: 1px solid var(--rule);
+  }
+}
 h1, h2 { font: 400 48px/1.1 var(--serif); letter-spacing: -.047em }
 h2 { font-size: 32px; letter-spacing: -.04em }
 h3, h4, strong, b, label { font-weight: 600 }

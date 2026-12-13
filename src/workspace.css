@@ -1,6 +1,9 @@
 .app { overflow-wrap: anywhere }
 .srOnly { position: absolute; height: 1px; width: 1px; overflow: hidden; clip-path: inset(50%) }
 .shell { width: min(1060px, 92%); margin: 0 auto }
+.replay .shell { max-width: 880px }
+.replay .guide strong { color: var(--rust) }
+.replay .sources > div { margin-top: 6px; color: var(--rust) }
 .skip { position: fixed; top: -100px; background: white; padding: 12px }
 .skip:focus { top: 6px; left: 10px }
 .app header { background: #fffefa; border-bottom: 1px solid var(--rule) }
@@ -154,4 +157,39 @@ dt { color: var(--rust) }
   .app nav a { font-size: 11px }
   .app .brand { font-size: 19px }
   .metrics { grid-template-columns: 1fr }
+}
+
+.guide.compact { margin: 0 auto 14px; max-width: 880px; padding: 6px 16px; color: var(--rust) }
+main.shell:has(.compact) { padding-top: 16px }
+.compact + .case { margin-top: 0 }
+.case h1 { margin: 6px 0; font-size: clamp(30px, 3.2vw, 39px) }
+.case { gap: 14px }
+.policies { gap: 10px }
+.policies .change { line-height: 1.45 }
+.policies .minus h4, .policies .minus summary::marker { color: #923319 }
+.policies .minus summary { font-weight: 400; color: var(--ink) }
+.policies details + details { margin-top: 10px; padding-top: 10px; border-top: 1px solid #e8d9d2 }
+.policies .prose { line-height: 1.48 }
+.longDraft[open] summary span { display: none }
+.decision { padding: 17px 20px; gap: 12px; scroll-margin: 16px }
+.decision .row:empty { display: none }
+.checks { gap: 6px }
+.check { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; font-size: 13px; padding: 4px 6px; border-radius: 6px }
+.evidence { padding: 4px 20px; font-size: 15px }
+.evidence > * { display: block; padding: 13px 0 }
+.evidence > * + * { border-top: 1px solid var(--rule) }
+.evidence summary { font-weight: 600 }
+.evidence details[open] summary, .evidence p { margin-bottom: 10px }
+.evidence .compare { margin-bottom: 12px }
+.costs .between { padding: 8px 0; font-variant-numeric: tabular-nums }
+.costs .between + .between { border-top: 1px solid var(--rule) }
+.costs span small { display: block }
+.costs strong { font-size: 14px }
+@media (max-width: 760px) {
+  .guide.compact { display: grid; grid-template-columns: 1fr auto; gap: 0; font-size: 14px }
+  .compact .icon { grid-area: 1 / 2 / 3 / 3 }
+  .case { gap: 10px }
+  .policies .change, .decision { padding: 13px }
+  .policies .minus, .policies .plus { font-size: 14px }
+  .check { font-size: 12px; padding: 4px 6px }
 }

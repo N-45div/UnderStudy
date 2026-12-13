@@ -2,6 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ApiError } from "./api"
 import mark from "./mark.svg"
 
+export function scrollToTop() {
+  document.getElementById("root")?.scrollTo(0, 0)
+  window.scrollTo(0, 0)
+}
+
 const paths = {
   arrow: "M4 12h16m-7-7 7 7-7 7",
   back: "M20 12H4m7-7-7 7 7 7",

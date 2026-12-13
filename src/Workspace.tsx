@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { ApiError, client, type Ask, type Heal, type Suggestion } from "./api"
-import { Brand, Icon, inflight, Loading, Problem, useAction, useLoad } from "./ui"
+import { ApiError, client, limited, showFallback, type Ask, type Heal } from "./api"
+import { Brand, Icon, scrollToTop, inflight, Loading, Problem, useAction, useLoad } from "./ui"
 import { Questions } from "./Questions"
-import { Healing } from "./Healing"
+import { Healing, JumpToTest } from "./Healing"
 import { Knowledge } from "./Knowledge"
 import { BillView, Connect } from "./Reports"
 
@@ -36,6 +36,11 @@ function Guide({ tour, heal, stop, busy, again, failed }: {
     : heal?.status === "failed" ? "The fix wasn’t applied. Review the failure below and retry."
     : heal?.status === "dismissed" || heal?.status === "rejected" ? "This case closed without changes. Start fresh for a new demo."
     : "UnderStudy is investigating. It tests any fix on a copy before you approve it."
+  if (heal?.test && heal.status === "ready") return <section className="guide compact between">
+    <strong>Step 3 of 4 · Review the fix</strong>
+    <JumpToTest/>
+    <button className="icon" onClick={stop} aria-label="End walkthrough"><Icon name="close"/></button>
+  </section>
   return <section className="guide">
     <div className="between"><div className="row"><Icon name="play"/><strong>Watch it heal</strong>
       <span className="quiet">Step {stage} of 4</span></div>
@@ -84,6 +89,7 @@ export function Workspace({ workspaceKey, remember, fresh }: Props) {
   const action = useAction()
   const main = useRef<HTMLElement>(null)
   const started = useRef(false)
+  const liveCases = useRef(new Set<number>())
   const fetching = cases.data?.some(h => inflight(h.status)) || !!ws?.counts.heals_running
   const answering = view === "ask" && history.data?.some(a => !a.verdict)
   useEffect(() => {
@@ -93,7 +99,7 @@ export function Workspace({ workspaceKey, remember, fresh }: Props) {
     function navigate() {
       setRoute(route())
       main.current?.focus({ preventScroll: true })
-      window.scrollTo(0, 0)
+      scrollToTop()
     }
     window.addEventListener("hashchange", navigate)
     window.addEventListener("focus", refresh)
@@ -121,14 +127,26 @@ export function Workspace({ workspaceKey, remember, fresh }: Props) {
     wasRunning.current = running
   }, [cases.data, refresh])
 
-  function ask(question: string, guided = false, original?: Heal) {
+  function ask(question: string, guided = false, original?: Heal, knownCase?: number | null) {
     if (action.busy) return
     setPending(question)
     setTour(guided ? { question, original } : undefined)
     location.hash = "ask"
-    window.scrollTo(0, 0)
+    scrollToTop()
     action.run(async () => {
+      if (guided && !original) {
+        // Include cases outside the first page and ones opened in another tab.
+        const existing = cases.data?.find(h => h.question === question && !["failed", "rejected", "dismissed"].includes(h.status))
+        const caseId = existing?.id ?? (knownCase === undefined ? (await api.summary()).refund_case_id : knownCase)
+        if (caseId) {
+          setTour({ question, caseId })
+          location.hash = "healing/" + caseId
+          return
+        }
+      }
       const answer = await api.ask(question)
+      if (answer.verdict === "error" && limited(answer.grade_reason)) return showFallback()
+      if (answer.heal) liveCases.current.add(answer.heal.id)
       history.setData(list => [answer, ...(list ?? []).filter(a => a.id !== answer.id)])
       setTour(current => current && { ...current, answer, caseId: original?.id ?? answer.heal?.id })
       if (route().view === "ask" && !route().id) {
@@ -140,12 +158,19 @@ export function Workspace({ workspaceKey, remember, fresh }: Props) {
     })
   }
   const suggestions = meta.data?.demo_questions ?? []
+  // The background worker can hit a cap after the initial answer succeeded.
+  const visibleCase = caseId ?? (view === "ask" && id ? history.data?.find(a => a.id === id)?.heal?.id : undefined)
+  const visibleFailure = cases.data?.find(h => h.id === visibleCase && h.status === "failed")
+  useEffect(() => {
+    for (const h of cases.data ?? []) if (inflight(h.status)) liveCases.current.add(h.id)
+    if (visibleFailure && liveCases.current.has(visibleFailure.id) && limited(visibleFailure.error)) showFallback()
+  }, [cases.data, visibleFailure])
   const refund = suggestions.find(s => /annual.*refund/i.test(s.question))
   useEffect(() => {
     if (ws?.is_demo && refund && location.hash === "#watch" && !started.current) {
       started.current = true
       window.history.replaceState(null, "", "#ask")
-      ask(refund.question, true)
+      ask(refund.question, true, undefined, ws.refund_case_id)
     }
   }, [ws, refund])
 
@@ -164,12 +189,6 @@ export function Workspace({ workspaceKey, remember, fresh }: Props) {
     : view === "healing" && !!id && tour.caseId === id)
   const c = ws.counts
   const counts = { ask: 0, healing: c.heals_waiting + c.heals_running, knowledge: c.pending_notes, bill: 0, connect: 0 }
-  function watch(s: Suggestion) {
-    const existing = cases.data?.find(h => h.question === s.question && !["rejected", "dismissed"].includes(h.status))
-    if (!existing || !existing.ask_id) return ask(s.question, true)
-    setTour({ question: s.question, caseId: existing.id, answer: history.data?.find(a => a.id === existing.ask_id) })
-    location.hash = "healing/" + existing.id
-  }
   return <div className="app">
     <a href="#main" className="skip" onClick={e => { e.preventDefault(); main.current?.focus() }}>Skip to content</a>
     <header>
@@ -190,7 +209,8 @@ export function Workspace({ workspaceKey, remember, fresh }: Props) {
       {view === "ask" && <>
         <Problem {...meta}/>
         {action.error && !id && <div className="stack"><Problem error={action.error}/><p>{pending}</p><button onClick={() => ask(pending, !!tour, tour?.original)}>Retry question</button></div>}
-        <Questions api={api} summary={ws} suggestions={suggestions} guided={!!watching} watch={ws.is_demo && refund && !watching ? () => watch(refund) : undefined}
+        <Questions api={api} summary={ws} suggestions={suggestions} guided={!!watching} watch={ws.is_demo && refund && !watching ? () => ask(refund.question, true) : undefined}
+          suggest={s => ask(s.question, s === refund)}
           pending={action.busy ? pending : ""} ask={q => ask(q, !!watching && q === tour?.question, tour?.original)}
           answer={current} id={id} history={history} refresh={refresh} cases={cases.data ?? []}
           feedback={healId => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import type { Client, Decision, Heal } from "./api"
-import { Badge, date, Icon, inflight, Loading, money, Problem, readable, score, useAction } from "./ui"
+import { limited } from "./api"
+import { Badge, date, Icon, scrollToTop, inflight, Loading, money, Problem, readable, score, useAction } from "./ui"
 
 type Props = {
   api: Client; cases: Heal[]; id?: number; selected?: Heal; refresh: () => void
@@ -9,10 +10,16 @@ type Props = {
 }
 const triggers = { self_report: "Flagged by UnderStudy", feedback: "Teammate feedback", low_grade: "Low grade", agent_report: "Agent report" }
 
+// Older tests included the temporary id in free-text grader explanations.
+function draftLabel(text: string) {
+  return text.replace(/(?:\bnote\s*(?:id\s*)?)?#?[-−]1\b/gi, (match, i) =>
+    match === "-1" && /\d/.test(text[i - 1]) ? match : "draft note")
+}
+
 export function Healing(props: Props) {
   const { cases, selected, id } = props
   if (id) return <>
-    <a href="#healing" className="link"><Icon name="back"/> All cases</a>
+    {!props.guided && <a href="#healing" className="link"><Icon name="back"/> All cases</a>}
     {selected ? <Case key={id} {...props} item={selected}/> : <p className="notice">This case is unavailable.</p>}
   </>
   return <>
@@ -52,41 +59,32 @@ function Case({ api, item: h, refresh, busy, again, guided, update }: Props & { 
   const decide = (decision: Decision) => action.run(async () => {
     try {
       update(await api.decide(h.id, decision, text || undefined, name || undefined))
-      window.scrollTo(0, 0)
+      scrollToTop()
     } finally { refresh() }
   })
   const waiting = action.busy
   const adds = fix && ["add_note", "merge_notes", "update_note"].includes(fix.type)
   const applied = status === "applied"
+  const title = h.diagnosis === "conflict" ? (h.question?.match(/annual.*refund/i) ? "Refund policies disagree" : "Notes disagree")
+    : h.diagnosis === "missing" ? "Missing knowledge" : h.diagnosis === "stale" ? "Outdated guidance"
+    : h.diagnosis === "model" ? "Model misread the notes" : "Healing case"
+  const proposed = h.expert_input || fix?.note_body
   return <article className="stack case">
-    <div className="heading">
-      <div className="row"><h1>Case #{h.id}</h1><Badge status={status}/></div>
-      <p>{date(h.created_at)} · {h.asker} · {money(h.cost_usd)} healing spend</p>
+    <div>
+      <div className="row"><small>Case #{h.id} · {date(h.created_at)}</small><Badge status={status}/></div>
+      <h1>{title}</h1>
+      <p>{h.question}</p>
     </div>
-    <section className="panel stack">
-      <h2 className="question">{h.question || "Question unavailable"}</h2>
-      <div><h4>{triggers[h.trigger]}</h4><p>{h.trigger_detail}</p>
-        {h.ask_id && <a className="link" href={"#ask/" + h.ask_id}>View original answer <Icon name="diagonal" size={15}/></a>}</div>
-      {h.diagnosis && <div><h4>Diagnosis · {readable(h.diagnosis)}</h4><p>{h.explanation}</p></div>}
-      {inflight(status) && <Progress item={h}/>}
-      {h.error && <div role="alert" className="notice danger">{h.error}</div>}
-      {applied && <div className="notice success">Approved and applied. This change is live for the whole workspace.</div>}
-      {(status === "dismissed" || status === "rejected") && <p className="notice">Closed without changes.</p>}
-    </section>
-    {fix && fix.type !== "none" && <section className="panel stack">
-      <div className="between"><h2>{applied ? "Applied fix" : "Proposed fix"}</h2><Badge status={fix.type}/></div>
-      {fix.type === "route_model" ? <p>Use a stronger model for questions containing “{fix.route_keyword}”.</p> : <>
-        {adds && <div className="change plus">
-          <h4>+ {applied ? "Added" : "Add"} · {fix.note_title || "Untitled"}</h4>
-          <p className="prose">{h.expert_input || fix.note_body || "Waiting for expert input"}</p>
-          {h.expert_name && <small>Supplied by {h.expert_name}</small>}
-        </div>}
-        {h.target_notes.map(n => <details key={n.id} className="change minus">
-          <summary>− {applied ? "Retired" : "Retire"} · #{n.id} {n.title}</summary>
-          <p>{n.body}</p><small>{n.author} · {n.effective_date} · <a href={"#knowledge/" + n.id}>View note</a></small>
-        </details>)}
-      </>}
-    </section>}
+    {inflight(status) && <Progress item={h}/>}
+    {h.error && <div role="alert" className="notice danger">{h.error} {limited(h.error) && <a href="/?replay" className="link">Open replay</a>}</div>}
+    {applied && <div className="notice success">Approved and applied. This change is live for the whole workspace.</div>}
+    {(status === "dismissed" || status === "rejected") && <p className="notice">Closed without changes.</p>}
+    {fix && fix.type !== "none" && <Changes targets={h.target_notes} applied={applied}
+      title={adds ? fix.note_title ?? "Untitled" : readable(fix.type)}
+      body={adds ? proposed || "Waiting for expert input" : fix.type === "route_model"
+        ? "Use a stronger model for questions containing “" + fix.route_keyword + "”."
+        : "Retire the outdated notes and keep the remaining sources."}
+      empty={fix.type === "route_model" ? "Default answer model" : "No note covers this question."}/>}
     {status === "needs_input" && <form className="panel stack" onSubmit={e => { e.preventDefault(); decide("input") }}>
       <h2>Ask an expert</h2>
       <label>{fix?.expert_question || h.question}
@@ -95,28 +93,128 @@ function Case({ api, item: h, refresh, busy, again, guided, update }: Props & { 
       <p>UnderStudy will test your note before asking for approval.</p>
       <button className="primary" disabled={waiting || !text.trim()}>Submit and retest <Icon name="arrow"/></button>
     </form>}
-    {test && <section className="panel stack">
-      <div className="between"><h2>Test results</h2><Badge status={test.passed ? "passed" : "failed"}/></div>
-      <p>UnderStudy asked the same question on a temporary copy with the fix.</p>
+    {(test || action.error || waiting || ["ready", "failed", "needs_input"].includes(status)) && <div className="panel stack decision" id="test-results" tabIndex={-1}>
+      {test && <TestResult test={test}/>}
+      <Problem error={action.error}/>
+      <div className="row">
+        {status === "ready" && (test?.checks && test.passed
+          ? <button className="primary" disabled={waiting} onClick={() => decide("approve")}><Icon name="check"/> Approve fix</button>
+          : <button disabled={waiting} onClick={() => decide("retry")}>Run updated checks</button>)}
+        {status === "failed" && <button disabled={waiting} onClick={() => decide("retry")}><Icon name="reset"/> Retry</button>}
+        {["ready", "failed", "needs_input"].includes(status) && <button disabled={waiting} onClick={() => decide("reject")}>Reject</button>}
+        {applied && !guided && h.question && <button className="primary" disabled={busy} onClick={() => again(h.question!)}>Ask again <Icon name="arrow"/></button>}
+        {waiting && <Loading>Updating case…</Loading>}
+      </div>
+    </div>}
+    <div className="panel evidence">
+      <details><summary>Diagnosis and original report</summary>
+        <p>{h.explanation}</p><p>{triggers[h.trigger]} · {h.trigger_detail}</p>
+        {h.ask_id && <a className="link" href={"#ask/" + h.ask_id}>View answer from {h.asker} <Icon name="diagonal" size={15}/></a>}
+      </details>
+      {test && <Evidence test={test}/>}
+      {h.expert_name && <small>Supplied by {h.expert_name}</small>}
+      <RunCosts stages={h.stages} retrieval={h.retrieval} applied={applied ? fix?.type : undefined}/>
+    </div>
+  </article>
+}
+
+type ChangeProps = {
+  targets: { id?: number; title: string; body: string }[]
+  title: string; body: string; empty?: string; applied?: boolean
+}
+
+export function Changes({ targets, title, body, empty, applied }: ChangeProps) {
+  return <section className="compare policies">
+    <div className="change minus">
+      <h4>Before{targets.length > 0 && " · " + targets.length + (targets.length === 1 ? " note" : " notes")}</h4>
+      {!targets.length && <p>{empty}</p>}
+      {targets.map((n, i) => <details key={i}>
+        <summary>{n.body.split(/(?<=[.!?])\s/)[0].replace(/^(.{180}).+$/, "$1…")}</summary>
+        <p className="prose">{n.body}</p>
+        {n.id ? <a className="link" href={"#knowledge/" + n.id}>{n.title} <Icon name="diagonal" size={14}/></a> : <small>{n.title}</small>}
+      </details>)}
+    </div>
+    <div className="change plus">
+      <h4>{applied ? "Applied" : "Proposed"} · {title}</h4>
+      {body.length <= 360 ? <p className="prose">{body}</p> :
+        <details className="longDraft"><summary><span>{body.slice(0, 220)}… </span>Read full draft</summary><p className="prose">{body}</p></details>}
+    </div>
+  </section>
+}
+
+type TestProps = { test: NonNullable<Heal["test"]> }
+
+function Check({ passed, label }: { passed: boolean; label: string }) {
+  return <span className={"check " + (passed ? "passed" : "failed")}>
+    <Icon name={passed ? "check" : "close"} size={16}/><span className="srOnly">{passed ? "Passed" : "Failed"} · </span>{label}
+  </span>
+}
+
+export function TestResult({ test }: TestProps) {
+  return <>
+    <div className="between">
+      <h2>{!test.checks ? "Earlier test" : test.passed ? "Test passed" : "Test failed"}</h2>
+      <small>On a copy · {score(test.before.grade)} → {score(test.after.grade)}</small>
+    </div>
+    {!test.checks && <p>Current checks were unavailable when this case ran.</p>}
+    <div className="row checks">
+      {test.checks?.map(c => <Check key={c.label} {...c}/>)}
+      {test.regressions.map((r, i) => r.passed != null &&
+        <Check key={i} passed={r.passed} label={r.demoHistory ? "Monthly refunds · 30 days" : "Regression · " + r.question}/>)}
+    </div>
+    {test.regressions.some(r => r.demoHistory) && <small>Re-asked a question from Acme demo history against the draft.</small>}
+  </>
+}
+
+export function JumpToTest() {
+  return <button className="link" onClick={() => {
+    const results = document.getElementById("test-results")
+    results?.focus({ preventScroll: true })
+    results?.scrollIntoView({ block: "center" })
+  }}>Jump to test results <Icon name="down"/></button>
+}
+
+export function Evidence({ test }: TestProps) {
+  return <>
+    <details>
+      <summary>Full answers and grader reasoning</summary>
       <div className="compare">{(["before", "after"] as const).map(side => <div key={side}>
-        <h4>{readable(side)} · {score(test[side].grade)}</h4>
-        <Badge status={test[side].verdict ?? "ungraded"}/><p className="prose">{test[side].answer ?? "No answer"}</p>
+        <h4>{readable(side)} · {score(test[side].grade)} <Badge status={test[side].verdict ?? "ungraded"}/></h4>
+        <p className="prose">{draftLabel(test[side].answer ?? "No answer")}</p>
         {side === "after" && test.after.cited_note_ids.length > 0 &&
           <small>Sources · {test.after.cited_note_ids.map(id => id < 0 ? "Draft note" : "#" + id).join(", ")}</small>}
       </div>)}</div>
-      <p><strong>Grader</strong> · {test.after.reason}</p>
-      <hr/><h3>Regression checks</h3>
-      {test.regressions.length ? test.regressions.map((r, i) => <div key={i} className="between">
-        <span>{r.question}</span><div className="row">{score(r.before)} → {score(r.after)} <Badge status={r.verdict}/></div>
-      </div>) : <p>No earlier high-scoring answers to recheck.</p>}
-    </section>}
-    <Problem error={action.error}/>
-    <div className="row">
-      {status === "ready" && <button className="primary" disabled={waiting} onClick={() => decide("approve")}><Icon name="check"/> Approve fix</button>}
-      {status === "failed" && <button disabled={waiting} onClick={() => decide("retry")}><Icon name="reset"/> Retry</button>}
-      {["ready", "failed", "needs_input"].includes(status) && <button disabled={waiting} onClick={() => decide("reject")}>Reject</button>}
-      {applied && !guided && h.question && <button className="primary" disabled={busy} onClick={() => again(h.question!)}>Ask again <Icon name="arrow"/></button>}
-      {waiting && <Loading>Updating case…</Loading>}
-    </div>
-  </article>
+      <p><strong>Grader</strong> · {draftLabel(test.after.reason)}</p>
+    </details>
+    {test.regressions.map((r, i) => <details key={i}>
+      <summary>{r.demoHistory ? "Monthly refund check · Acme demo history" : "Regression check"} · {score(r.before)} → {score(r.after)}</summary>
+      <p><strong>{r.question}</strong></p>
+      {r.demoHistory && <p>Seeded baseline · Yes. Monthly plans have 30 days from payment. The starting grade is illustrative.</p>}
+      <p><Badge status={r.verdict}/> {draftLabel(r.answer ?? "")}</p>
+      {r.reason && <p><strong>Grader</strong> · {draftLabel(r.reason)}</p>}
+    </details>)}
+  </>
+}
+
+const stageNames: Record<string, string> = {
+  answer: "Answer", grade: "Grade", diagnose: "Diagnose and draft",
+  retest: "Retest on a copy", retest_grade: "Grade retests",
+}
+
+export function RunCosts({ stages, retrieval, applied }: Pick<Heal, "stages" | "retrieval"> & { applied?: string }) {
+  if (!stages?.length && !retrieval && !applied) return null
+  const total = stages.reduce((sum, s) => sum + (s.spend ?? 0), 0)
+  const count = stages.reduce((sum, s) => sum + s.calls, 0)
+  const saved = applied === "route_model" ? "Saved route" : applied === "add_note" ? "Added note" : "Retirement and replacement history"
+  return <details className="costs">
+    <summary>Netlify Database + AI Gateway · {count} calls · {money(total)} estimated</summary>
+    {retrieval && <div className="between"><span>Netlify Database · {retrieval}</span><small>No AI charge</small></div>}
+    {stages.map(s => <div className="between" key={s.purpose + s.model}>
+      <span>{stageNames[s.purpose] ?? readable(s.purpose)}{s.calls > 1 && " × " + s.calls}
+        <small>AI Gateway · {s.model}</small></span>
+      <strong>{money(s.spend)}</strong>
+    </div>)}
+    {applied && <div className="between"><span>Netlify Database · {saved}</span><small>No AI charge</small></div>}
+    {stages.some(s => s.spend == null) && <small>Unpriced calls are excluded from the estimate.</small>}
+  </details>
 }
