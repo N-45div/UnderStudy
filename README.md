@@ -4,6 +4,10 @@
 
 **[Try it live](https://understudy-app-885.netlify.app)** · **[Play the 93% Challenge](https://understudy-app-885.netlify.app/?challenge)** · **[Watch the Recorded Run](https://understudy-app-885.netlify.app/?replay)**
 
+Demo Video : 
+
+https://github.com/user-attachments/assets/214247dc-c726-4232-9b1b-75fef3a0ff8f
+
 Built for [Netlify Unwrapped](https://www.netlify.com/unwrapped/) (Week 2 · **Work tools**) using **Netlify AI Gateway**, **Netlify Database**, **Netlify Functions & Background Functions**, and **MCP over Streamable HTTP**.
 
 ![UnderStudy landing page — An AI tested its own fix. It scored 93%. Would you approve it?](docs/screenshots/landing.png)
