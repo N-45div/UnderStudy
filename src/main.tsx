@@ -18,10 +18,10 @@ function remember(key: string) {
 }
 
 const steps = [
-  ["Ask a question", "A teammate or agent asks about refunds. UnderStudy answers with citations from your notes."],
-  ["Spot the conflict", "One policy says 30 days. Another says 14. UnderStudy flags the conflict, then grades the answer in a separate AI call."],
-  ["Test a fix", "UnderStudy merges the policies on a temporary copy, then rechecks the answer and earlier questions."],
-  ["Approve the change", "You review the results and decide what goes live. Ask again to see the corrected source."],
+  ["Ask and grade", "A teammate or MCP agent asks a question. UnderStudy cites your notes and grades every answer with a second model."],
+  ["Preview on a copy", "When notes conflict, go stale, or leave a gap, UnderStudy drafts a fix and runs regression and handoff-date checks on a copy."],
+  ["Approve once", "Review the before/after proof and ship in one click. Superseded notes stay in Netlify Database with full lineage."],
+  ["Recall who you told", "A background worker finds past answers that cited retired notes, rechecks them, and notifies agents via check_recalls."],
 ]
 function StepArt({ i }: { i: number }) {
   return <svg className="stepArt" aria-hidden="true" width="65" height="58" viewBox="0 0 66 58" fill="#fffdf4" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round">
@@ -79,7 +79,7 @@ function Landing({ open, previous }: { open: () => void; previous: string | null
           : <button onClick={open}>Create workspace <Icon name="diagonal" size={15}/></button>}
       </nav>
     </header>
-    {playing ? <><Problem error={error}/><Challenge/></> : <main>
+    {playing ? <><Problem error={error}/><Challenge onTryLive={() => run(() => start(true))} busy={busy}/></> : <main>
       <section className="hero wide">
         <div>
           <div className="kicker">Deploy previews for AI knowledge</div>
@@ -103,12 +103,15 @@ function Landing({ open, previous }: { open: () => void; previous: string | null
       </section>
       <section id="agents" className="wide">
         <div><h2>Bring your own agent</h2>
-          <p>Connect Claude Code, Codex or Cursor through MCP. Agents can search the same notes, report bad answers and propose updates for review.</p>
-          <button onClick={open}>Create workspace <Icon name="arrow"/></button>
+          <p>Connect Claude Code, Codex or Cursor over Streamable HTTP MCP. Agents query the same notes, report mistakes, check recalled answers, and immediately use newly taught facts — or test live MCP calls right from the Connect tab.</p>
+          <div className="row">
+            <button onClick={open}>Create workspace <Icon name="arrow"/></button>
+            {live}
+          </div>
         </div>
-        <div className="panel stack"><div className="row"><Icon name="connect"/> MCP setup</div>
+        <div className="panel stack"><div className="row"><Icon name="connect"/> MCP setup · 8 tools</div>
           <code>claude mcp add --transport http understudy &lt;mcp-url&gt;</code>
-          <small>Open Connect in your workspace for the full command.</small></div>
+          <small>Includes ask_understudy, report_problem, check_recalls, whats_new, and answer_open_question.</small></div>
       </section>
     </main>}
     {!playing && <footer className="wide between"><Brand/><span>Built with Netlify AI Gateway and Netlify Database</span></footer>}

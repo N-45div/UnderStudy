@@ -121,13 +121,13 @@ function DatePreview({ approve }: { approve: () => void }) {
   </div>
 }
 
-function Approved({ restart }: { restart: () => void }) {
+function Approved({ restart, onTryLive, busy }: { restart: () => void; onTryLive?: () => void; busy?: boolean }) {
   const total = demo.stages.reduce((sum, s) => sum + s.spend, 0)
   return <div className="challengeGrid finale">
     <section className="story">
       <div className="kicker">Deploy previews for AI knowledge</div>
       <h1>Enjoy your holiday, <br/><em>Priya.</em></h1>
-      <p><Pitch/></p>
+      <p><Pitch/> Once approved, Recall rechecks earlier human and MCP answers that cited the retired notes.</p>
     </section>
     <FileMerge/>
     <section className="challengeActions">
@@ -141,12 +141,18 @@ function Approved({ restart }: { restart: () => void }) {
         </details>
         <small>Dec 13 production run · {money(evidence.answerCost + evidence.healCost)} estimated</small>
       </div>
-      <div className="row"><ReplayLink/><button className="link" onClick={restart}><Icon name="reset"/> Start over</button></div>
+      <div className="row">
+        {onTryLive && <button className="primary" disabled={busy} onClick={onTryLive}>
+          {busy ? "Creating demo…" : "Try the live demo"} <Icon name="arrow"/>
+        </button>}
+        <ReplayLink/>
+        <button className="link" onClick={restart}><Icon name="reset"/> Start over</button>
+      </div>
     </section>
   </div>
 }
 
-export function Challenge() {
+export function Challenge({ onTryLive, busy }: { onTryLive?: () => void; busy?: boolean }) {
   const [stage, setStage] = useState<Stage>("review")
   const [choice, setChoice] = useState<Decision>()
   const main = useRef<HTMLElement>(null)
@@ -163,6 +169,6 @@ export function Challenge() {
     </div>
     {reviewing ? <Review choice={choice} decide={value => { setChoice(value); setStage("reveal") }} next={() => setStage("calendar")}/>
       : stage === "calendar" ? <DatePreview approve={() => setStage("approved")}/>
-      : <Approved restart={() => { setChoice(undefined); setStage("review") }}/>}
+      : <Approved restart={() => { setChoice(undefined); setStage("review") }} onTryLive={onTryLive} busy={busy}/>}
   </main>
 }

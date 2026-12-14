@@ -44,6 +44,7 @@ export function Replay({ limited }: { limited: boolean }) {
         </> : step === 2 ? <>
           <p className="notice success">In this replay, one note replaced both policies. The original versions stay in the history.</p>
           <section className="panel stack"><h3>{demo.merged.title}</h3><p>{demo.merged.body}</p></section>
+          <p className="notice">In a live workspace, approval also runs <strong>Recall</strong> in a background function — rechecking earlier teammate and MCP answers that cited the retired notes and surfacing updates via <code>check_recalls</code>.</p>
           {next}
           <div className="panel evidence"><RunCosts stages={demo.stages} retrieval="Full-text search" applied="merge_notes"/></div>
         </> : <section className="panel stack">

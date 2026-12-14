@@ -3,3 +3,6 @@ dist
 .netlify
 .env
 *.log
+ROADMAP.md
+AGENTS.md
+demo-video/
