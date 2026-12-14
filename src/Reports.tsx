@@ -1,6 +1,6 @@
 import { useState } from "react"
 import type { Client } from "./api"
-import { date, Icon, Loading, money, Problem, readable, useLoad } from "./ui"
+import { date, Icon, Loading, money, Problem, readable, useAction, useLoad } from "./ui"
 
 export function BillView({ api, version }: { api: Client; version: number }) {
   const { data, error, retry } = useLoad(api.bill, version)
@@ -58,7 +58,8 @@ const tools = [
   ["search_knowledge", "Search the team’s notes, including pending proposals."],
   ["add_knowledge", "Propose a note for human approval."],
   ["report_problem", "Report a wrong answer using its question ID."],
-  ["whats_new", "See recently changed notes and approved fixes."],
+  ["check_recalls", "Check whether earlier answers changed after a cited note was retired."],
+  ["whats_new", "See recently changed notes, approved fixes, and recalled answers."],
   ["open_questions", "Find missing facts that need an expert."],
   ["answer_open_question", "Supply facts for testing and review."],
 ]
@@ -81,8 +82,10 @@ function Snippet({ title, text, hint }: { title: string; text: string; hint?: st
   </section>
 }
 
-export function Connect({ workspaceKey }: { workspaceKey: string }) {
+export function Connect({ workspaceKey, api, refresh }: { workspaceKey: string; api: Client; refresh: () => void }) {
   const url = location.origin + "/mcp/" + workspaceKey
+  const beforePrompt = `Before writing isRefundEligible(plan, daysSincePayment, today), call UnderStudy's ask_understudy tool to check Acme Ledger's refund policy and who approves annual exceptions. Note any policy conflicts or handoff dates before implementing.`
+  const afterPrompt = `Call UnderStudy's check_recalls and ask_understudy tools for the refund policy again. Update isRefundEligible and the exception approver handoff dates to match the newly approved policy.`
   return <>
     <div className="heading"><h1>Connect</h1><p>Use your team’s knowledge from any agent that supports MCP over HTTP.</p></div>
     <div className="stack">
@@ -93,9 +96,69 @@ export function Connect({ workspaceKey }: { workspaceKey: string }) {
       <Snippet title="Codex" text={"codex mcp add understudy --url " + url}/>
       <Snippet title="Cursor and other JSON clients" text={JSON.stringify({ mcpServers: { understudy: { url } } }, null, 2)}
         hint="Add this server to your MCP settings. In Cursor, use .cursor/mcp.json and keep the key out of version control."/>
+      <h2>The bug that wasn’t in the code</h2>
+      <p className="quiet">Have a real coding agent read the policy over MCP before and after you approve a heal — the code changes because the knowledge healed.</p>
+      <Snippet title="1. Before approving the heal" text={beforePrompt}
+        hint="Paste into Claude Code, Codex or Cursor once UnderStudy is connected. The agent flags the conflict and opens a healing case automatically."/>
+      <Snippet title="2. After approving the heal" text={afterPrompt}
+        hint="In a fresh session (or the same one), the agent sees the recalled answer and cites the single merged policy."/>
+      <h2>Try a live MCP call</h2>
+      <McpTester api={api} url={url} refresh={refresh}/>
       <h2>Available tools</h2>
       <dl className="panel">{tools.map(([name, description]) =>
         <div key={name}><dt><code>{name}</code></dt><dd>{description}</dd></div>)}</dl>
     </div>
   </>
+}
+
+function McpTester({ api, url, refresh }: { api: Client; url: string; refresh: () => void }) {
+  const [tool, setTool] = useState<"ask_understudy" | "check_recalls" | "whats_new">("ask_understudy")
+  const [question, setQuestion] = useState("A customer on an annual plan paid 20 days ago and wants a refund. Can we give it?")
+  const [agent, setAgent] = useState("coding-agent (MCP)")
+  const [output, setOutput] = useState<string | null>(null)
+  const action = useAction()
+  const args = tool === "ask_understudy"
+    ? { question: question.trim(), asked_by: agent.trim() || "coding-agent (MCP)" }
+    : tool === "check_recalls" ? {} : { days: 7 }
+  const curl = `curl -sS -X POST ${url} \\\n  -H "Content-Type: application/json" \\\n  -H "Accept: application/json, text/event-stream" \\\n  -d '${JSON.stringify({
+    jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: tool, arguments: args },
+  }).replace(/'/g, "'\\''")}'`
+  function runTool(selectedTool: typeof tool, customArgs?: Record<string, unknown>) {
+    setTool(selectedTool)
+    action.run(async () => {
+      const res = await api.mcpCall(selectedTool, customArgs ?? args)
+      setOutput(res.text)
+      refresh()
+    })
+  }
+  return <section className="panel stack">
+    <p>Send a real stateless JSON-RPC 2.0 request to your workspace’s <code>/mcp</code> endpoint right from the browser.</p>
+    <div className="row">
+      <button type="button" className={tool === "ask_understudy" ? "primary" : ""} onClick={() => setTool("ask_understudy")}>ask_understudy</button>
+      <button type="button" className={tool === "check_recalls" ? "primary" : ""} onClick={() => runTool("check_recalls", {})} disabled={action.busy}>check_recalls</button>
+      <button type="button" className={tool === "whats_new" ? "primary" : ""} onClick={() => runTool("whats_new", { days: 7 })} disabled={action.busy}>whats_new</button>
+    </div>
+    {tool === "ask_understudy" && <>
+      <div className="mcpInputs">
+        <label>Question<input value={question} onChange={e => setQuestion(e.target.value)} maxLength={2000}/></label>
+        <label>Caller name (asked_by)<input value={agent} onChange={e => setAgent(e.target.value)} maxLength={60}/></label>
+      </div>
+      <div className="row">
+        <button type="button" className="primary" disabled={action.busy || question.trim().length < 3} onClick={() => runTool("ask_understudy")}>
+          <Icon name="connect"/> {action.busy ? "Calling MCP…" : "Send MCP request"}
+        </button>
+        <button type="button" className="link" onClick={() => setQuestion("Does Acme Ledger support SAML single sign-on?")}>Use SAML question</button>
+      </div>
+    </>}
+    {action.busy && <Loading>Calling {tool} over MCP…</Loading>}
+    <Problem error={action.error}/>
+    {output && <div className="mcpReply stack">
+      <small>Response from <code>{tool}</code></small>
+      <pre><code>{output}</code></pre>
+    </div>}
+    <details>
+      <summary>Equivalent curl command</summary>
+      <pre><code>{curl}</code></pre>
+    </details>
+  </section>
 }

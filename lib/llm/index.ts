@@ -20,6 +20,8 @@ export type Purpose =
   | "diagnose"
   | "retest"
   | "retest_grade"
+  | "recall"
+  | "recall_grade"
   | "extract"
   | "audition"
   | "audition_grade";

@@ -2,6 +2,7 @@ import type { Config, Context } from "@netlify/functions";
 import { sql } from "../../lib/db.ts";
 import { applyHeal, provideExpertInput, rejectHeal, retryHeal } from "../../lib/heal.ts";
 import { insertNote, listNotes, workspaceByKey, type Workspace } from "../../lib/knowledge.ts";
+import { acknowledgeRecall, listRecalls, retryRecall } from "../../lib/recall.ts";
 import { DEMO_QUESTIONS } from "../../lib/seed.ts";
 import {
   askQuestion,
@@ -10,6 +11,7 @@ import {
   createWorkspace,
   giveFeedback,
   hashIp,
+  kickRecallVia,
   kickVia,
   UserError,
   whatsNew,
@@ -59,9 +61,11 @@ const routes: Record<string, Handler> = {
   },
   "GET heals": ({ ws }) => healViews(ws, { limit: 50 }),
   "GET heals/:id": async ({ ws, id }) => (await healViews(ws, { id }))[0] ?? null,
-  "POST heals/:id/approve": async ({ ws, id, body }) => {
+  "POST heals/:id/approve": async ({ req, ws, id, body }) => {
     const approver = typeof body.approver === "string" && body.approver.trim() ? body.approver.trim().slice(0, 60) : "a teammate";
-    if (!(await applyHeal(ws, id, approver))) throw new UserError("This fix isn't waiting for approval.", 409);
+    const applied = await applyHeal(ws, id, approver);
+    if (!applied.ok) throw new UserError("This fix isn't waiting for approval.", 409);
+    if (applied.recallCount > 0) await kickRecallVia(new URL(req.url).origin)({ healId: id });
     return (await healViews(ws, { id }))[0];
   },
   "POST heals/:id/reject": async ({ ws, id }) => {
@@ -70,7 +74,8 @@ const routes: Record<string, Handler> = {
   },
   "POST heals/:id/input": async ({ req, ws, id, body }) => {
     const name = typeof body.name === "string" && body.name.trim() ? body.name : "an expert";
-    if (!(await provideExpertInput(ws, id, str(body.text, "text", 4000), name))) {
+    const title = typeof body.title === "string" && body.title.trim() ? body.title : null;
+    if (!(await provideExpertInput(ws, id, str(body.text, "text", 4000), name, title))) {
       throw new UserError("This case isn't waiting for input.", 409);
     }
     await kickVia(new URL(req.url).origin)(id);
@@ -80,6 +85,19 @@ const routes: Record<string, Handler> = {
     if (!(await retryHeal(ws, id))) throw new UserError("Only failed cases can be retried.", 409);
     await kickVia(new URL(req.url).origin)(id);
     return (await healViews(ws, { id }))[0];
+  },
+  "GET recalls": ({ req, ws }) => {
+    const asker = new URL(req.url).searchParams.get("asker") || undefined;
+    return listRecalls(ws, { asker, limit: 50 });
+  },
+  "POST recalls/:id/ack": async ({ ws, id }) => {
+    if (!(await acknowledgeRecall(ws, id))) throw new UserError("This recall is already acknowledged or missing.", 409);
+    return (await listRecalls(ws, { limit: 50 })).find((r) => r.id === id) ?? { id, acknowledged: true };
+  },
+  "POST recalls/:id/retry": async ({ req, ws, id }) => {
+    if (!(await retryRecall(ws, id))) throw new UserError("Only failed recalls can be retried.", 409);
+    await kickRecallVia(new URL(req.url).origin)({ recallId: id });
+    return (await listRecalls(ws, { limit: 50 })).find((r) => r.id === id) ?? { id, status: "queued" };
   },
   "GET bill": ({ ws }) => billSummary(ws),
   "GET whats-new": ({ req, ws }) => whatsNew(ws, Number(new URL(req.url).searchParams.get("days") ?? 7)),

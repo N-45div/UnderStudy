@@ -37,9 +37,9 @@ main.shell > .notice { margin-bottom: 18px }
 }
 .tag { font-weight: 500; font-size: 13px }
 .badge { white-space: nowrap }
-.ready, .passed, .grounded, .active, .applied { background: #dff1e4; color: #246040 }
+.ready, .passed, .grounded, .active, .applied, .unchanged { background: #dff1e4; color: #246040 }
 .partial, .no_knowledge, .pending, .conflict, .missing, .needs_input { background: #ffeec9; color: #81510a }
-.failed, .error, .unsupported { background: #ffe5df; color: #9d2c19 }
+.failed, .error, .unsupported, .changed { background: #ffe5df; color: #9d2c19 }
 .demo, .queued, .running { color: var(--rust); background: var(--peach) }
 .guide {
   background: #fff2e7; border: 1px solid #f1c9ab; border-radius: 13px;
@@ -185,7 +185,13 @@ main.shell:has(.compact) { padding-top: 16px }
 .costs .between + .between { border-top: 1px solid var(--rule) }
 .costs span small { display: block }
 .costs strong { font-size: 14px }
+.recallCard { padding: 15px 17px; border-radius: 10px; border: 1px solid var(--rule); background: #faf9f4; gap: 10px }
+.recallCard.changed { border-color: #ebb7a9; background: #fff7f4 }
+.recallCard.unchanged { border-color: #c9e2cf; background: #f6fbf7 }
+.mcpInputs { display: grid; grid-template-columns: 2fr 1fr; gap: 12px }
+.mcpReply pre { margin-top: 4px; max-height: 360px; overflow: auto; user-select: text }
 @media (max-width: 760px) {
+  .mcpInputs { grid-template-columns: 1fr }
   .guide.compact { display: grid; grid-template-columns: 1fr auto; gap: 0; font-size: 14px }
   .compact .icon { grid-area: 1 / 2 / 3 / 3 }
   .case { gap: 10px }

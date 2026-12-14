@@ -29,6 +29,18 @@ export function kickVia(origin: string): Kick {
   };
 }
 
+/** Starts background recall rechecks for a heal or a single recall row. */
+export function kickRecallVia(origin: string) {
+  return async (target: { healId?: number; recallId?: number }) => {
+    const res = await fetch(new URL("/api/recall-run", origin), {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ heal_id: target.healId, recall_id: target.recallId }),
+    });
+    if (!res.ok) console.error("recall kick failed", target, res.status);
+  };
+}
+
 export function hashIp(ip: string | undefined): string {
   return createHash("sha256").update(`understudy:${ip ?? "unknown"}`).digest("hex").slice(0, 32);
 }
@@ -78,13 +90,29 @@ export interface AskView {
   latency_ms: number | null;
   feedback: string | null;
   heal: { id: number; status: string; diagnosis: string | null } | null;
+  recall: {
+    id: number;
+    heal_id: number;
+    status: string;
+    change_summary: string | null;
+    new_answer: string | null;
+    new_grade: number | null;
+    new_verdict: string | null;
+    acknowledged_at: string | null;
+  } | null;
   created_at: string;
 }
 
 export async function askViews(ws: Workspace, where: { id?: number; limit?: number }): Promise<AskView[]> {
   const rows = (await sql`
     SELECT a.*, h.status AS heal_status, h.diagnosis AS heal_diagnosis,
-           (SELECT sum(cost_usd)::float FROM llm_calls c WHERE c.ask_id = a.id AND c.purpose IN ('answer', 'grade')) AS cost_usd
+           (SELECT sum(cost_usd)::float FROM llm_calls c WHERE c.ask_id = a.id AND c.purpose IN ('answer', 'grade')) AS cost_usd,
+           (SELECT to_jsonb(rec) FROM (
+              SELECT r.id, r.heal_id, r.status, r.change_summary, r.new_answer, r.new_grade, r.new_verdict, r.acknowledged_at
+              FROM recalls r
+              WHERE r.ask_id = a.id
+              ORDER BY r.created_at DESC LIMIT 1
+           ) rec) AS recall
     FROM asks a LEFT JOIN heals h ON h.id = a.heal_id
     WHERE a.workspace_id = ${ws.id} AND (${where.id ?? null}::int IS NULL OR a.id = ${where.id ?? null})
     ORDER BY a.created_at DESC LIMIT ${where.limit ?? 50}`) as Record<string, any>[];
@@ -113,6 +141,7 @@ export async function askViews(ws: Workspace, where: { id?: number; limit?: numb
     latency_ms: r.latency_ms,
     feedback: r.feedback,
     heal: r.heal_id ? { id: r.heal_id, status: r.heal_status, diagnosis: r.heal_diagnosis } : null,
+    recall: r.recall ?? null,
     created_at: r.created_at,
   }));
 }
@@ -209,7 +238,7 @@ export async function billSummary(ws: Workspace) {
            count(*)::int AS calls,
            coalesce(sum(input_tokens), 0)::int AS input_tokens,
            coalesce(sum(output_tokens), 0)::int AS output_tokens,
-           coalesce(sum(cost_usd) FILTER (WHERE purpose IN ('diagnose', 'retest', 'retest_grade')), 0)::float AS healing_spend,
+           coalesce(sum(cost_usd) FILTER (WHERE purpose IN ('diagnose', 'retest', 'retest_grade', 'recall', 'recall_grade')), 0)::float AS healing_spend,
            count(*) FILTER (WHERE cost_usd IS NULL)::int AS unpriced_calls
     FROM llm_calls WHERE workspace_id = ${ws.id}`) as Record<string, number>[];
   const [answers] = (await sql`
@@ -265,7 +294,13 @@ export async function whatsNew(ws: Workspace, days: number) {
     FROM heals h LEFT JOIN asks a ON a.id = h.ask_id
     WHERE h.workspace_id = ${ws.id} AND h.status = 'applied' AND h.resolved_at > now() - make_interval(days => ${span}::int)
     ORDER BY h.resolved_at DESC LIMIT 15`;
-  return { days: span, notes, fixes };
+  const recalls = await sql`
+    SELECT r.id, r.heal_id, r.ask_id, r.status, r.change_summary, r.new_answer, r.acknowledged_at, r.updated_at,
+           a.question, a.asker, a.channel
+    FROM recalls r JOIN asks a ON a.id = r.ask_id
+    WHERE r.workspace_id = ${ws.id} AND r.created_at > now() - make_interval(days => ${span}::int)
+    ORDER BY CASE r.status WHEN 'changed' THEN 0 ELSE 1 END, r.updated_at DESC LIMIT 15`;
+  return { days: span, notes, fixes, recalls };
 }
 
 /** Gaps UnderStudy couldn't fill on its own: they need a person (or an agent that knows). */

@@ -111,7 +111,12 @@ function Changes({ api, version }: Props) {
     {!data && !news.error && <Loading/>}
     {data && <>
       <h2>Last {data.days} days</h2>
-      {!data.notes.length && !data.fixes.length && <p>No changes this week.</p>}
+      {!data.notes.length && !data.fixes.length && !data.recalls?.length && <p>No changes this week.</p>}
+      {data.recalls?.map(r => <a className="panel stack" key={"recall-" + r.id} href={"#healing/" + r.heal_id}>
+        <div className="between"><strong>Recall · told to {r.asker} ({r.channel})</strong><Badge status={r.status}/></div>
+        <small>{r.question}</small>
+        {r.change_summary && <p>{r.change_summary}</p>}
+      </a>)}
       {data.fixes.map(f => <a className="panel stack" key={f.id} href={"#healing/" + f.id}>
         <strong>Applied fix #{f.id} · {f.question}</strong><p>{f.explanation}</p>
       </a>)}

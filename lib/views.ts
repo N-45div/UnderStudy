@@ -1,6 +1,7 @@
 import { sql } from "./db.ts";
 import { DEMO_QUESTIONS } from "./seed.ts";
 import { notesByIds, toTsQuery, type Workspace } from "./knowledge.ts";
+import { listRecalls, type RecallView } from "./recall.ts";
 
 export type Stage = { purpose: string; model: string; calls: number; spend: number | null };
 
@@ -12,6 +13,8 @@ export async function workspaceSummary(ws: Workspace) {
            (SELECT count(*) FROM heals WHERE workspace_id = ${ws.id} AND status IN ('ready', 'needs_input'))::int AS heals_waiting,
            (SELECT count(*) FROM heals WHERE workspace_id = ${ws.id} AND status IN ('queued', 'running'))::int AS heals_running,
            (SELECT count(*) FROM heals WHERE workspace_id = ${ws.id} AND status = 'applied')::int AS heals_applied,
+           (SELECT count(*) FROM recalls WHERE workspace_id = ${ws.id} AND status IN ('queued', 'running'))::int AS recalls_running,
+           (SELECT count(*) FROM recalls WHERE workspace_id = ${ws.id} AND status = 'changed' AND acknowledged_at IS NULL)::int AS recalls_changed,
            (SELECT h.id FROM heals h JOIN asks a ON h.ask_id = a.id
             WHERE h.workspace_id = ${ws.id} AND a.question = ${DEMO_QUESTIONS[0].question}
               AND h.status NOT IN ('failed', 'rejected', 'dismissed')
@@ -47,7 +50,18 @@ export async function healViews(ws: Workspace, where: { id?: number; limit?: num
     LIMIT ${where.limit ?? 50}`) as Record<string, any>[];
 
   const ids = [...new Set(rows.flatMap((r) => (r.fix?.target_note_ids ?? []) as number[]))];
-  const notes = new Map((await notesByIds(ws.id, ids)).map((n) => [n.id, n]));
+  const healIds = rows.map((r) => r.id as number);
+  const [notesList, recallsList] = await Promise.all([
+    notesByIds(ws.id, ids),
+    healIds.length ? listRecalls(ws, { healIds, limit: 100 }) : Promise.resolve([] as RecallView[]),
+  ]);
+  const notes = new Map(notesList.map((n) => [n.id, n]));
+  const recallsByHeal = new Map<number, RecallView[]>();
+  for (const rec of recallsList) {
+    const list = recallsByHeal.get(rec.heal_id);
+    if (list) list.push(rec);
+    else recallsByHeal.set(rec.heal_id, [rec]);
+  }
   return rows.map((r) => ({
     id: r.id,
     ask_id: r.ask_id,
@@ -71,6 +85,7 @@ export async function healViews(ws: Workspace, where: { id?: number; limit?: num
     cost_usd: r.cost_usd,
     stages: (r.stages ?? []) as Stage[],
     retrieval: r.answer_model ? (toTsQuery(r.question) ? "Full-text search" : "Recent notes") : null,
+    recalls: recallsByHeal.get(r.id) ?? [],
     created_at: r.created_at,
     updated_at: r.updated_at,
     resolved_at: r.resolved_at,

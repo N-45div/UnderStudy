@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { provideExpertInput } from "./heal.ts";
 import { insertNote, searchNotes, type Workspace } from "./knowledge.ts";
+import { listRecalls } from "./recall.ts";
 import { askQuestion, openQuestions, reportProblem, whatsNew, type AskView, type Kick } from "./service.ts";
 
 const text = (value: string) => ({ content: [{ type: "text" as const, text: value }] });
@@ -34,7 +35,7 @@ export function buildMcpServer(ws: Workspace, ctx: { ipHash: string; kick: Kick;
   const server = new McpServer(
     { name: "understudy", title: "UnderStudy", version: "0.1.0" },
     {
-      instructions: `UnderStudy holds the shared knowledge of the team "${ws.name}": policies, processes, owners, recent changes and handoff notes. Ask it before acting on anything team-specific, and report answers that turn out to be wrong so it can heal itself.`,
+      instructions: `UnderStudy holds the shared knowledge of the team "${ws.name}": policies, processes, owners, recent changes and handoff notes. Ask it before acting on anything team-specific, report answers that turn out to be wrong so it can heal itself, and call check_recalls or whats_new when resuming work to see if an earlier answer changed after a fix.`,
     },
   );
 
@@ -143,7 +144,56 @@ export function buildMcpServer(ws: Workspace, ctx: { ipHash: string; kick: Kick;
       for (const f of news.fixes as Record<string, any>[]) {
         lines.push(`- Fix #${f.id} (${f.diagnosis}) approved: ${f.explanation}`);
       }
+      for (const r of news.recalls as Record<string, any>[]) {
+        if (r.status === "changed") {
+          lines.push(
+            `- RECALLED (ask_id ${r.ask_id}, told to ${r.asker} via ${r.channel}, Fix #${r.heal_id}): ${r.change_summary ?? "Answer changed after a cited note was retired."}${r.new_answer ? ` Updated answer: ${r.new_answer}` : ""}`,
+          );
+        } else if (r.status === "unchanged") {
+          lines.push(`- Rechecked (ask_id ${r.ask_id}, told to ${r.asker}, Fix #${r.heal_id}): still holds under the updated notes.`);
+        }
+      }
       return text(lines.length > 1 ? lines.join("\n") : `Nothing changed in the last ${news.days} days.`);
+    },
+  );
+
+  server.registerTool(
+    "check_recalls",
+    {
+      title: "Check recalled answers",
+      description:
+        "Check whether any past answers (to you or teammates) cited notes that were later retired by an approved fix. Call this when resuming work or before acting on an earlier answer.",
+      inputSchema: {
+        asked_by: z.string().optional().describe("Optional caller or agent name filter, e.g. 'claude-code'."),
+        changed_only: z.boolean().optional().describe("If true, return only answers that materially changed."),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ asked_by, changed_only }) => {
+      const all = await listRecalls(ws, { asker: asked_by, limit: 20 });
+      const rows = changed_only ? all.filter((r) => r.status === "changed") : all;
+      if (!rows.length) {
+        return text(
+          asked_by
+            ? `No recalled answers found for "${asked_by}".`
+            : "No recalled answers right now. UnderStudy remembers who it told whenever an approved fix retires a cited note.",
+        );
+      }
+      const lines = rows.map((r) => {
+        const header = `[recall ${r.id} · ${r.status.toUpperCase()}${r.acknowledged_at ? " · acknowledged" : ""}] ask_id ${r.ask_id} · told to ${r.asker} (${r.channel}) · Fix #${r.heal_id}`;
+        const parts = [header, `Question: ${r.question}`];
+        if (r.change_summary) parts.push(`Summary: ${r.change_summary}`);
+        if (r.status === "changed") {
+          if (r.previous_answer) parts.push(`Previous answer: ${r.previous_answer}`);
+          if (r.new_answer) parts.push(`Updated answer: ${r.new_answer}`);
+        } else if (r.status === "queued" || r.status === "running") {
+          parts.push("Recheck is currently running in the background.");
+        } else if (r.status === "failed" && r.error) {
+          parts.push(`Recheck failed: ${r.error}`);
+        }
+        return parts.join("\n");
+      });
+      return text(lines.join("\n\n"));
     },
   );
 
@@ -171,12 +221,13 @@ export function buildMcpServer(ws: Workspace, ctx: { ipHash: string; kick: Kick;
       inputSchema: {
         question_id: z.number().int().describe("The question_id from open_questions."),
         answer: z.string().describe("The facts, with sources or owners if known."),
+        title: z.string().optional().describe("Optional short title for the new note."),
         answered_by: z.string().optional().describe("Who is answering."),
       },
       annotations: { readOnlyHint: false, openWorldHint: false },
     },
-    async ({ question_id, answer, answered_by }) => {
-      const ok = await provideExpertInput(ws, question_id, answer, answered_by || ctx.clientName);
+    async ({ question_id, answer, title, answered_by }) => {
+      const ok = await provideExpertInput(ws, question_id, answer, answered_by || ctx.clientName, title ?? null);
       if (!ok) return text(`Question ${question_id} isn't open any more.`);
       await ctx.kick(question_id);
       return text(`Thanks. UnderStudy is testing a note built from your answer; a human approves it before it goes live.`);

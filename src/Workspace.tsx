@@ -90,7 +90,8 @@ export function Workspace({ workspaceKey, remember, fresh }: Props) {
   const main = useRef<HTMLElement>(null)
   const started = useRef(false)
   const liveCases = useRef(new Set<number>())
-  const fetching = cases.data?.some(h => inflight(h.status)) || !!ws?.counts.heals_running
+  const fetching = cases.data?.some(h => inflight(h.status) || h.recalls?.some(r => inflight(r.status)))
+    || !!ws?.counts.heals_running || !!ws?.counts.recalls_running
   const answering = view === "ask" && history.data?.some(a => !a.verdict)
   useEffect(() => {
     if (ws) remember(workspaceKey)
@@ -114,7 +115,7 @@ export function Workspace({ workspaceKey, remember, fresh }: Props) {
   useEffect(() => {
     if (!ws || cases.loading || summary.loading) return
     const timer = setTimeout(() => {
-      if (fetching && !cases.error && cases.data?.some(h => inflight(h.status))) setTick(t => t + 1)
+      if (fetching && !cases.error && cases.data?.some(h => inflight(h.status) || h.recalls?.some(r => inflight(r.status)))) setTick(t => t + 1)
       else refresh()
     }, cases.error ? 12000 : fetching || answering ? 3000 : 45000)
     return () => clearTimeout(timer)
@@ -122,7 +123,7 @@ export function Workspace({ workspaceKey, remember, fresh }: Props) {
   // On completion, sync the bill, counts and citations as well as the case itself.
   const wasRunning = useRef(false)
   useEffect(() => {
-    const running = cases.data?.some(h => inflight(h.status)) ?? false
+    const running = cases.data?.some(h => inflight(h.status) || h.recalls?.some(r => inflight(r.status))) ?? false
     if (wasRunning.current && !running) refresh()
     wasRunning.current = running
   }, [cases.data, refresh])
@@ -188,7 +189,13 @@ export function Workspace({ workspaceKey, remember, fresh }: Props) {
   const watching = tour && (view === "ask" ? (id ? tour.answer?.id === id : action.busy || action.error)
     : view === "healing" && !!id && tour.caseId === id)
   const c = ws.counts
-  const counts = { ask: 0, healing: c.heals_waiting + c.heals_running, knowledge: c.pending_notes, bill: 0, connect: 0 }
+  const counts = {
+    ask: 0,
+    healing: c.heals_waiting + c.heals_running + (c.recalls_changed ?? 0) + (c.recalls_running ?? 0),
+    knowledge: c.pending_notes,
+    bill: 0,
+    connect: 0,
+  }
   return <div className="app">
     <a href="#main" className="skip" onClick={e => { e.preventDefault(); main.current?.focus() }}>Skip to content</a>
     <header>
@@ -227,7 +234,7 @@ export function Workspace({ workspaceKey, remember, fresh }: Props) {
       </>}
       {view === "knowledge" && <Knowledge api={api} id={id} version={version} refresh={refresh}/>}
       {view === "bill" && <BillView api={api} version={version}/>}
-      {view === "connect" && <Connect workspaceKey={workspaceKey}/>}
+      {view === "connect" && <Connect workspaceKey={workspaceKey} api={api} refresh={refresh}/>}
     </main>
   </div>
 }

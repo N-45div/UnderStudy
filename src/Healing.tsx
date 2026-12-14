@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import type { Client, Decision, Heal } from "./api"
+import type { Client, Decision, Heal, Recall } from "./api"
 import { limited } from "./api"
 import { Badge, date, Icon, scrollToTop, inflight, Loading, money, Problem, readable, score, useAction } from "./ui"
 
@@ -28,12 +28,21 @@ export function Healing(props: Props) {
       <h3>No cases yet</h3><p>Cases open when an answer reveals a problem or someone reports a mistake.</p>
       <a className="link" href="#ask">Ask a question <Icon name="arrow"/></a>
     </div> : <div className="panel list">
-      {cases.map(h => <a key={h.id} href={"#healing/" + h.id}>
-        <span><small>Case #{h.id} · {date(h.created_at)} · {triggers[h.trigger]}</small>
-          <strong>{h.question || "Question unavailable"}</strong>
-          {h.diagnosis && <small>{readable(h.diagnosis)} · {h.explanation}</small>}</span>
-        <Badge status={h.status}/><Icon name="arrow"/>
-      </a>)}
+      {cases.map(h => {
+        const changedRecalls = h.recalls?.filter(r => r.status === "changed" && !r.acknowledged_at).length ?? 0
+        const runningRecalls = h.recalls?.filter(r => inflight(r.status)).length ?? 0
+        return <a key={h.id} href={"#healing/" + h.id}>
+          <span><small>Case #{h.id} · {date(h.created_at)} · {triggers[h.trigger]}</small>
+            <strong>{h.question || "Question unavailable"}</strong>
+            {h.diagnosis && <small>{readable(h.diagnosis)} · {h.explanation}</small>}</span>
+          <div className="row">
+            {changedRecalls > 0 && <Badge status="changed"/>}
+            {runningRecalls > 0 && !inflight(h.status) && <Badge status="running"/>}
+            <Badge status={h.status}/>
+          </div>
+          <Icon name="arrow"/>
+        </a>
+      })}
     </div>}
   </>
 }
@@ -53,12 +62,17 @@ function Progress({ item: h }: { item: Heal }) {
 
 function Case({ api, item: h, refresh, busy, again, guided, update }: Props & { item: Heal }) {
   const { status, fix, test } = h
+  const isSaml = /saml|single sign-?on/i.test(h.question ?? "")
+  const [noteTitle, setNoteTitle] = useState(() => fix?.note_title || (isSaml ? "SAML single sign-on support" : ""))
+  useEffect(() => {
+    if (fix?.note_title) setNoteTitle(prev => prev || fix.note_title!)
+  }, [fix?.note_title])
   const [text, setText] = useState("")
   const [name, setName] = useState("")
   const action = useAction()
   const decide = (decision: Decision) => action.run(async () => {
     try {
-      update(await api.decide(h.id, decision, text || undefined, name || undefined))
+      update(await api.decide(h.id, decision, text || undefined, name || undefined, decision === "input" ? noteTitle || undefined : undefined))
       scrollToTop()
     } finally { refresh() }
   })
@@ -86,13 +100,24 @@ function Case({ api, item: h, refresh, busy, again, guided, update }: Props & { 
         : "Retire the outdated notes and keep the remaining sources."}
       empty={fix.type === "route_model" ? "Default answer model" : "No note covers this question."}/>}
     {status === "needs_input" && <form className="panel stack" onSubmit={e => { e.preventDefault(); decide("input") }}>
-      <h2>Ask an expert</h2>
+      <div className="between">
+        <h2>Teach UnderStudy</h2>
+        {isSaml && !text && <button type="button" className="link" onClick={() => {
+          setNoteTitle(t => t || "SAML single sign-on support")
+          setText("Acme Ledger supports SAML 2.0 single sign-on on the Business plan ($99/month) via Okta and Microsoft Entra ID. Contact Marco Silva to enable SSO for a workspace; setup takes one business day.")
+          setName(n => n || "Security lead")
+        }}><Icon name="spark" size={15}/> Fill example fact</button>}
+      </div>
+      <label>Note title
+        <input value={noteTitle} onChange={e => setNoteTitle(e.target.value)} maxLength={200} placeholder="Short searchable title, e.g. SAML single sign-on support"/></label>
       <label>{fix?.expert_question || h.question}
-        <textarea value={text} onChange={e => setText(e.target.value)} rows={4} required maxLength={4000} placeholder="Write the facts as they should appear in the note."/></label>
-      <label>Your name (optional)<input value={name} maxLength={80} onChange={e => setName(e.target.value)}/></label>
-      <p>UnderStudy will test your note before asking for approval.</p>
+        <textarea value={text} onChange={e => setText(e.target.value)} rows={4} required maxLength={4000} placeholder="Write the facts as they should appear in the note (include plan, owner, or dates if relevant)."/></label>
+      <label>Your name or role (optional)<input value={name} maxLength={80} onChange={e => setName(e.target.value)} placeholder="e.g. Marco Silva"/></label>
+      <p>UnderStudy will test your note on a copy before asking for approval. Once approved, any agent in a fresh MCP session will answer with it.</p>
       <button className="primary" disabled={waiting || !text.trim()}>Submit and retest <Icon name="arrow"/></button>
     </form>}
+    {applied && h.recalls?.length > 0 && <RecallsPanel api={api} recalls={h.recalls} refresh={refresh}/>}
+    {applied && h.question && <FreshMcpPanel api={api} question={h.question} expertTaught={!!h.expert_input || fix?.type === "add_note"} refresh={refresh}/>}
     {(test || action.error || waiting || ["ready", "failed", "needs_input"].includes(status)) && <div className="panel stack decision" id="test-results" tabIndex={-1}>
       {test && <TestResult test={test}/>}
       <Problem error={action.error}/>
@@ -214,6 +239,108 @@ export function Evidence({ test }: TestProps) {
 const stageNames: Record<string, string> = {
   answer: "Answer", grade: "Grade", diagnose: "Diagnose and draft",
   retest: "Retest on a copy", retest_grade: "Grade retests",
+  recall: "Recall recheck", recall_grade: "Compare & grade recall",
+}
+
+function RecallsPanel({ api, recalls, refresh }: { api: Client; recalls: Recall[]; refresh: () => void }) {
+  const action = useAction()
+  const running = recalls.filter(r => inflight(r.status)).length
+  const changed = recalls.filter(r => r.status === "changed").length
+  const unchanged = recalls.filter(r => r.status === "unchanged").length
+  return <section className="panel stack recallPanel">
+    <div className="between">
+      <div>
+        <h2>Recall · UnderStudy remembers who it told</h2>
+        <small>{recalls.length} earlier {recalls.length === 1 ? "answer" : "answers"} cited a retired note
+          {running > 0 ? ` · rechecking ${running}…` : ` · ${changed} changed · ${unchanged} unchanged`}</small>
+      </div>
+      {running > 0 && <Loading>Rechecking…</Loading>}
+    </div>
+    <Problem error={action.error}/>
+    <div className="stack">
+      {recalls.map(r => <div key={r.id} className={"recallCard stack " + r.status}>
+        <div className="between">
+          <div>
+            <strong>{r.asker}</strong> <span className="tag">{r.channel}</span>
+            <small> · asked {date(r.ask_created_at)}</small>
+          </div>
+          <Badge status={r.status}/>
+        </div>
+        <a className="link" href={"#ask/" + r.ask_id}>{r.question} <Icon name="diagonal" size={14}/></a>
+        {inflight(r.status) && <Loading>Re-running against the approved knowledge…</Loading>}
+        {r.change_summary && <p className="prose">{r.change_summary}</p>}
+        {r.error && <p role="alert" className="notice danger">{r.error}</p>}
+        {r.status === "changed" && r.new_answer && <div className="compare">
+          <div><h4>Told earlier · {score(r.previous_grade)}</h4><p className="prose">{r.previous_answer ?? "—"}</p></div>
+          <div><h4>Updated answer · {score(r.new_grade)}</h4><p className="prose">{r.new_answer}</p></div>
+        </div>}
+        {r.status === "unchanged" && r.new_answer && <details>
+          <summary>Compare earlier and rechecked answers ({score(r.previous_grade)} → {score(r.new_grade)})</summary>
+          <div className="compare">
+            <div><h4>Told earlier</h4><p className="prose">{r.previous_answer ?? "—"}</p></div>
+            <div><h4>Rechecked now</h4><p className="prose">{r.new_answer}</p></div>
+          </div>
+        </details>}
+        <div className="between">
+          <small>{r.acknowledged_at ? "Notified · " + date(r.acknowledged_at) : "Visible to agents via check_recalls and whats_new"}</small>
+          <div className="row">
+            {r.status === "changed" && !r.acknowledged_at && <button disabled={action.busy} onClick={() => action.run(async () => {
+              await api.ackRecall(r.id)
+              refresh()
+            })}><Icon name="check"/> Mark notified</button>}
+            {r.status === "failed" && <button disabled={action.busy} onClick={() => action.run(async () => {
+              await api.retryRecall(r.id)
+              refresh()
+            })}><Icon name="reset"/> Retry recheck</button>}
+          </div>
+        </div>
+      </div>)}
+    </div>
+  </section>
+}
+
+function FreshMcpPanel({ api, question, expertTaught, refresh }: { api: Client; question: string; expertTaught: boolean; refresh: () => void }) {
+  const [agentName, setAgentName] = useState("second-agent (fresh MCP)")
+  const [prompt, setPrompt] = useState(question)
+  const [reply, setReply] = useState<string | null>(null)
+  const action = useAction()
+  const url = location.origin + api.mcpPath
+  const curl = `curl -sS -X POST ${url} \\\n  -H "Content-Type: application/json" \\\n  -H "Accept: application/json, text/event-stream" \\\n  -d '${JSON.stringify({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "tools/call",
+    params: { name: "ask_understudy", arguments: { question: prompt, asked_by: agentName } },
+  }).replace(/'/g, "'\\''")}'`
+  return <section className="panel stack">
+    <div className="between">
+      <div>
+        <h2>{expertTaught ? "Verify with a second agent (fresh MCP session)" : "Verify over MCP"}</h2>
+        <small>Sends a real stateless JSON-RPC <code>ask_understudy</code> call to <code>/mcp/…</code> and logs it in History and Bill.</small>
+      </div>
+      <Icon name="connect"/>
+    </div>
+    <div className="mcpInputs">
+      <label>Question for the second agent<input value={prompt} onChange={e => setPrompt(e.target.value)} maxLength={2000}/></label>
+      <label>Agent name<input value={agentName} onChange={e => setAgentName(e.target.value)} maxLength={60}/></label>
+    </div>
+    <div className="row">
+      <button className={expertTaught ? "primary" : ""} disabled={action.busy || prompt.trim().length < 3} onClick={() => action.run(async () => {
+        const res = await api.mcpCall("ask_understudy", { question: prompt.trim(), asked_by: agentName.trim() || "second-agent (fresh MCP)" })
+        setReply(res.text)
+        refresh()
+      })}><Icon name="connect"/> {action.busy ? "Calling MCP…" : "Ask in a fresh MCP session"}</button>
+      {action.busy && <Loading>Contacting /mcp…</Loading>}
+    </div>
+    <Problem error={action.error}/>
+    {reply && <div className="mcpReply stack">
+      <small>Live response from <code>POST {api.mcpPath}</code> · tool <code>ask_understudy</code></small>
+      <pre><code>{reply}</code></pre>
+    </div>}
+    <details>
+      <summary>Run the same fresh MCP request from your terminal</summary>
+      <pre><code>{curl}</code></pre>
+    </details>
+  </section>
 }
 
 export function RunCosts({ stages, retrieval, applied }: Pick<Heal, "stages" | "retrieval"> & { applied?: string }) {

@@ -2,7 +2,7 @@ import { useState } from "react"
 import { limited } from "./api"
 import { ReplayLink } from "./Replay"
 import type { Ask, Client, Heal, Suggestion, Summary } from "./api"
-import { Badge, date, Icon, Loading, money, Problem, score, useAction, type useLoad } from "./ui"
+import { Badge, date, Icon, inflight, Loading, money, Problem, score, useAction, type useLoad } from "./ui"
 
 interface Props {
   api: Client
@@ -74,7 +74,11 @@ export function Questions(props: Props) {
         {history.data?.length === 0 && <p className="quiet">Questions from your team and agents will appear here.</p>}
         <div className="history">{history.data?.map(a => <a key={a.id} href={"#ask/" + a.id} aria-current={id === a.id ? "true" : undefined}>
           <span>{a.question}</span><small>{a.asker} · {date(a.created_at)}</small>
-          <div className="row"><Badge status={a.verdict ?? "waiting"}/>{a.heal && <small>Case #{a.heal.id}</small>}</div>
+          <div className="row">
+            <Badge status={a.verdict ?? "waiting"}/>
+            {a.recall?.status === "changed" && <Badge status="changed"/>}
+            {a.heal && <small>Case #{a.heal.id}</small>}
+          </div>
         </a>)}</div>
       </aside>
     </div>
@@ -117,6 +121,20 @@ function Answer({ api, answer: a, cases, feedback, ask, refresh }: Props & { ans
         <div className="grade"><div className="row"><strong>{baseline ? "Demo baseline" : "Answer grade"}</strong> <Badge status={a.verdict}/> {score(a.grade)}</div>
           <p>{a.grade_reason}</p></div>
         {a.issues.map((issue, i) => <div key={i} className="notice"><Badge status={issue.type}/> {issue.detail}</div>)}
+        {a.recall && (inflight(a.recall.status)
+          ? <div className="notice"><Loading>A cited note was retired by Fix #{a.recall.heal_id}. Rechecking this answer…</Loading></div>
+          : a.recall.status === "changed"
+            ? <div className="notice danger stack" role="status">
+                <div className="between"><strong>Answer recalled · Fix #{a.recall.heal_id}</strong><Badge status="changed"/></div>
+                <p>{a.recall.change_summary || "A note this answer cited was retired and the updated answer differs."}</p>
+                {a.recall.new_answer && <details><summary>Updated answer ({score(a.recall.new_grade)})</summary><p className="prose">{a.recall.new_answer}</p></details>}
+                <a className="link" href={"#healing/" + a.recall.heal_id}>Open Fix #{a.recall.heal_id} <Icon name="arrow" size={14}/></a>
+              </div>
+            : a.recall.status === "unchanged"
+              ? <div className="notice success">
+                  Rechecked after <a className="link" href={"#healing/" + a.recall.heal_id}>Fix #{a.recall.heal_id}</a> — {a.recall.change_summary || "this answer still holds under the updated notes."}
+                </div>
+              : null)}
       </>}
     {heal && <a className="caseLink between" href={"#healing/" + heal.id}><span className="row"><Icon name="healing"/> Healing case #{heal.id} <Badge status={heal.status}/></span><Icon name="arrow"/></a>}
     <div className="between">
